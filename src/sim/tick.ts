@@ -692,30 +692,55 @@ function closeMonth(s: SimState, fightTotals: { leakSeverity: number; landShort:
   s.month.readiness = Math.round(ready * 100) / 100;
   const before = s.confidence;
   expireDecisions(s, feed);
+  probe('expireDecisions', s, { ready, before });
   closeStaleHearing(s, feed);
+  probe('closeStaleHearing', s, { ready, before });
   strategyMonth(s, feed, { readiness: ready, excessLeaks: Math.max(0, fightTotals.leakSeverity - 2.5), burned: s.policy.demilMethod === 'burn' ? s.month.demilled : 0 });
+  probe('strategyMonth', s, { ready, before });
   economyMonth(s, feed);
+  probe('economyMonth', s, { ready, before });
   livingMonth(s, feed);
+  probe('livingMonth', s, { ready, before });
   peopleMonth(s, feed);
+  probe('peopleMonth', s, { ready, before });
   programmeMonth(s, feed);
+  probe('programmeMonth', s, { ready, before });
   policyMonth(s);
+  probe('policyMonth', s, { ready, before });
   securityMonth(s, feed);
+  probe('securityMonth', s, { ready, before });
   townsMonth(s, feed);
+  probe('townsMonth', s, { ready, before });
   testingMonth(s, feed);
+  probe('testingMonth', s, { ready, before });
   diplomacyMonth(s, feed);
+  probe('diplomacyMonth', s, { ready, before });
   cyberMonth(s, feed);
+  probe('cyberMonth', s, { ready, before });
   unionsMonth(s);
+  probe('unionsMonth', s, { ready, before });
   promisesMonth(s, feed);
+  probe('promisesMonth', s, { ready, before });
   energyMonth(s, feed);
+  probe('energyMonth', s, { ready, before });
   oversightMonth(s, feed);
+  probe('oversightMonth', s, { ready, before });
   communitiesMonth(s, feed);
+  probe('communitiesMonth', s, { ready, before });
   engineersMonth(s, feed);
+  probe('engineersMonth', s, { ready, before });
   doctrineMonth(s);
+  probe('doctrineMonth', s, { ready, before });
   castMonth(s, feed);
+  probe('castMonth', s, { ready, before });
   intelMonth(s);
+  probe('intelMonth', s, { ready, before });
   rivalMonth(s);
+  probe('rivalMonth', s, { ready, before });
   scenarioMonth(s, feed);
+  probe('scenarioMonth', s, { ready, before });
   askMonth(s, feed);
+  probe('askMonth', s, { ready, before });
   // The fiscal year ends in a hearing before the Committee.
   // No hearing in the term's last month: the Committee will judge you at the end instead.
   // An endless sandbox has no last month, so it never skips a hearing (its nominal end date is only a placeholder).
@@ -767,6 +792,7 @@ function closeMonth(s: SimState, fightTotals: { leakSeverity: number; landShort:
     s.outcome = 'dismissed';
     feed(s, 'bad', 'The Defence Committee has lost confidence in you. You are dismissed.', undefined, true);
   }
+  probe('closeTail', s, { ready, before });
 }
 
 /**
@@ -791,42 +817,80 @@ export function compactHistory(h: MonthReport[]): void {
   }
 }
 
+/**
+ * Test-only: called after each part of the day with its name and the state, so the Unreal port can check its systems
+ * one at a time (forge-command-unreal Tools/export-states.ts). Unset in the game; it never changes the state.
+ */
+let stepProbe: ((phase: string, s: SimState, locals?: Record<string, number>) => void) | null = null;
+export const setStepProbe = (p: typeof stepProbe) => {
+  stepProbe = p;
+};
+/** `locals`: values a part works from that live outside the state (the month's readiness, confidence before the close). */
+const probe = (phase: string, s: SimState, locals?: Record<string, number>) => {
+  if (stepProbe) stepProbe(phase, s, locals);
+};
+
 function stepDay(s: SimState): void {
   s.day++;
   s.routeLoad = {};
+  probe('start', s);
   world(s);
+  probe('world', s);
   strategyDay(s, feed);
+  probe('strategyDay', s);
   livingDay(s, feed);
+  probe('livingDay', s);
   buildDay(s, feed);
+  probe('buildDay', s);
   rivalDay(s, feed);
+  probe('rivalDay', s);
   industryDay(s, feed);
+  probe('industryDay', s);
   scenarioDay(s, feed);
+  probe('scenarioDay', s);
   askDay(s, feed);
+  probe('askDay', s);
   cyberDay(s, feed);
+  probe('cyberDay', s);
   energyDay(s, feed);
+  probe('energyDay', s);
   intelDay(s, feed);
+  probe('intelDay', s);
   doctrineDay(s, feed);
+  probe('doctrineDay', s);
   townsDay(s, feed);
+  probe('townsDay', s);
   testingDay(s, feed);
+  probe('testingDay', s);
   peopleDay(s, feed, eventScale(s));
+  probe('peopleDay', s);
   produce(s);
+  probe('produce', s);
   logistics(s);
+  probe('logistics', s);
   const f = fight(s);
   // The month's fighting is kept in the month itself, so it survives actions, saves and repeated steps.
   s.month.fightLeak = (s.month.fightLeak ?? 0) + f.leakSeverity;
   s.month.fightLand = (s.month.fightLand ?? 0) + f.landShort;
+  probe('fight', s);
   lifecycle(s);
+  probe('lifecycle', s);
   payDaily(s);
+  probe('payDaily', s);
   if (s.day % DAYS_PER_MONTH === 0) closeMonth(s, { leakSeverity: s.month.fightLeak ?? 0, landShort: s.month.fightLand ?? 0 });
+  probe('closeMonth', s);
   // A dismissed director gets no new chapter: its briefing would open over the term report with nothing to answer.
   if (!s.over) storyDay(s, feed);
+  probe('story', s);
   // The chief of staff's round, for any areas handed over.
   automationDay(s);
+  probe('automationDay', s);
   if (!s.over && !s.settings.endless && s.day >= s.days) {
     s.over = true;
     s.outcome = 'complete';
     feed(s, 'info', 'Your term as Director is over.', undefined, true);
   }
+  probe('end', s);
 }
 
 /** Something the player must deal with before time moves on: a budget hearing, a hot-seat handover or a story briefing. */
