@@ -64,8 +64,17 @@ Every colour has an Okabe–Ito twin for the colour-blind palette (Settings, Dis
   Looks are set by name, so a face never changes. Every person is fictional.
 - **Printed matter:** the Newspaper is cream newsprint with black ink and a system serif; the term's grade is a struck
   medal (gold A, silver B, bronze C and D, cracked iron F), with the letter always written.
-- **Towns** (21.0, `src/ui/map/towns.tsx`) are clusters of roofs along two streets, sized by population, laid out from a
-  hash of the name so they never change. Shadows and lit edges only when zoomed in.
+- **The map is painted ground** (21.0, `docs/map-art-brief.md`), dark and quiet so status colours still read. The land is
+  shaded by height and lit from the north-west, the sea filled by depth with a surf line, and the lowlands are farmland in
+  five muted tints with hedgerows. Woods are shaded clumps, and hills and ranges carry peak symbols from a region's zoom.
+  Rivers taper, and lakes have a shallow band. Nothing in the terrain is warm.
+- **Towns** (21.0, `src/ui/map/towns.tsx`) are blocks between streets with roofs along their edges, a square with a
+  civic building (bronze dome for the capital), a ring road over 100k and industrial sheds on a city's edge. Far out a
+  town is its urban patch; the blocks show from a region's zoom, ridges and shadows closer in. Laid out from a hash of
+  the name, so they never change.
+- **Close in, sites are places** (`src/ui/map/compounds.tsx`): each site sits in a fenced yard of its kind, fenced in the
+  owner's colour, under the marker, which stays the readable symbol. Roads and rail are drawn to scale there (asphalt
+  and a centre line; sleepers and two rails).
 - **Vehicles** are silhouettes with a darker detail layer: a locomotive and two wagons, a lorry, a cargo ship with its
   bridge and containers, a transport aircraft. They grow up to about twice their size when zoomed in.
 - **The map** sits in a bronze double neatline with brackets at the corners, and has a bronze north arrow on the scale

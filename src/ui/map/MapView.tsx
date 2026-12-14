@@ -100,7 +100,7 @@ const LAND = '#16262A';
 const FIELD_TINTS = ['rgba(48, 76, 56, 0.5)', 'rgba(62, 74, 46, 0.45)', 'rgba(84, 78, 58, 0.38)', 'rgba(56, 54, 50, 0.42)', 'rgba(44, 72, 58, 0.45)'];
 const COAST = 'rgba(132, 204, 236, 0.6)';
 const WATER = '#12304c';
-const RIVER = 'rgba(96, 178, 226, 0.8)';
+const RIVER = 'rgba(95, 166, 210, 0.85)';
 const RAIL = 'rgba(176, 194, 218, 0.9)';
 // Roads in warm asphalt grey (21.0): the old tan read as amber, which is kept for command and strain.
 const ROAD = 'rgba(196, 189, 174, 0.8)';
@@ -221,6 +221,9 @@ const Defs = memo(function Defs({ uid }: { uid: string }) {
       <clipPath id={`${uid}-land`}>
         <path d={geo.land} />
       </clipPath>
+      <clipPath id={`${uid}-lakes`}>
+        <path d={G.LAKES.map((l) => l.d).join('')} />
+      </clipPath>
       {(Object.keys(G.REGION_RINGS) as RegionId[]).map((r) => (
         <clipPath key={r} id={`${uid}-reg-${r}`}>
           <path d={G.ringPath(G.REGION_RINGS[r])} />
@@ -321,10 +324,17 @@ const StaticGeo = memo(function StaticGeo({ uid, terrain, relief }: { uid: strin
         <path d={geo.vardan} fill={`url(#${uid}-hatch)`} />
       </g>
       {/* Water */}
-      <path d={lakes} fill={WATER} stroke={COAST} strokeWidth={0.7} style={nss} />
-      <g clipPath={`url(#${uid}-land)`} fill="none" strokeLinecap="round" strokeLinejoin="round" stroke={RIVER}>
+      {/* Lakes (21.0): the water, a lighter shallow band inside the shore, then the shore line. */}
+      <path d={lakes} fill={WATER} />
+      <path d={lakes} fill="none" stroke="rgba(42, 88, 120, 0.5)" strokeWidth={1.5} clipPath={`url(#${uid}-lakes)`} />
+      <path d={lakes} fill="none" stroke={COAST} strokeWidth={0.7} style={nss} />
+      <g clipPath={`url(#${uid}-land)`} fill="none" strokeLinecap="round" strokeLinejoin="round">
+        {/* Rivers taper by order (21.0); the big ones lie in a dark bank when zoomed in. */}
+        {G.RIVERS.filter((r) => r.order === 1).map((r, i) => (
+          <path key={`b${i}`} className="l2" d={r.d} stroke="#0A1A26" strokeWidth={3.1} style={nss} />
+        ))}
         {G.RIVERS.map((r, i) => (
-          <path key={i} d={r.d} className={r.order === 3 ? 'l1' : undefined} strokeWidth={r.order === 1 ? 1.7 : r.order === 2 ? 1.1 : 0.75} style={nss} />
+          <path key={i} d={r.d} stroke={RIVER} className={r.order === 3 ? 'l1' : undefined} strokeWidth={r.order === 1 ? 1.9 : r.order === 2 ? 1.2 : 0.7} style={nss} />
         ))}
       </g>
       {/* Salt pans, ranges, pipeline */}
