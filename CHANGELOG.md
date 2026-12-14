@@ -28,6 +28,10 @@
 - **The advisor answers the Committee's ask.** The round the Committee asked you to raise stays on the advisor's list
   until it reaches the asked level, and the card says what was asked.
 - **Town windows light up** when the Night layer is on.
+- **Big moments look the part:**
+  - The Newspaper is a printed page: cream newsprint, a serif masthead, column rules and a drop cap.
+  - The term report strikes your grade as a medal: gold, silver or bronze, or cracked iron for an F.
+  - Committee members at the hearing have portrait plates on their faction's colour.
 - **Sound:**
   - An original four-note signature plays at big moments and at the end of a term. It turns minor if you are
     dismissed.
