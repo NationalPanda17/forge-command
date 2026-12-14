@@ -71,6 +71,7 @@ const deltaTone = (v: number) => (v > 0 ? 'text-ops-green' : v < 0 ? 'text-ops-r
 
 export default function HomePanel({
   state,
+  pins,
   act,
   seen,
   unread,
@@ -79,6 +80,8 @@ export default function HomePanel({
   onLine,
   onMaterial,
 }: {
+  /** The advisor's numbered pins on the map, by site (21.0). */
+  pins?: Record<string, string>;
   state: SimState;
   act: (a: SimAction) => void;
   seen: Snapshot;
@@ -143,7 +146,7 @@ export default function HomePanel({
             <Btn onClick={() => onPanel('inbox')}>{unread ? `Log · ${unread} new` : 'Log'}</Btn>
           </span>
         </div>
-        <AdvisorCard hideDecisions={state.strategy.decisions.length > 0} state={state} act={act} onPanel={(p) => onPanel(p === 'programmes' ? 'policy' : (p as PanelId))} onSite={onSite} onMaterial={onMaterial ?? ((m) => onLine(m as LineId))} />
+        <AdvisorCard hideDecisions={state.strategy.decisions.length > 0} pins={pins} state={state} act={act} onPanel={(p) => onPanel(p === 'programmes' ? 'policy' : (p as PanelId))} onSite={onSite} onMaterial={onMaterial ?? ((m) => onLine(m as LineId))} />
       </section>
 
       <MandateCard m={mandate} />

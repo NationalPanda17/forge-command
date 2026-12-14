@@ -14,7 +14,7 @@ import CommandPalette, { placeCommands, type Command } from './CommandPalette';
 import { GROUPS, PANEL_LABEL, allPanels, groupBadge, groupOf, panelBadges, panelsFor, resolvePanel, type GroupId, type PanelId } from './nav';
 import { loadPauseRules, pauseFor, savePauseRules, type PauseRules } from './events';
 import { feedKey, unreadCount } from './inbox';
-import { safeAdvice } from '../sim/advisor';
+import { advise, safeAdvice } from '../sim/advisor';
 import { engineerNeed } from '../sim/engineers';
 import { apply, validate, type SimAction } from '../sim/actions';
 import { SiteCard, chainOf, quickActions } from './mapInfo';
@@ -512,6 +512,24 @@ export default function Shell({ initial, onMenu }: { initial: SimState; onMenu: 
   const slow = slowRef.current.s;
   const unread = useMemo(() => unreadCount(slow, readKey), [slow, readKey]);
   const watch = useMemo(() => watchList(slow), [slow]);
+  // The advisor's first steps as numbered pins on the map (21.0, studio review Phase 2): the same order as the Home
+  // card, at most three, only on sites without a badge of their own. Kept as the same object while unchanged.
+  const pinsRef = useRef<{ sig: string; m: Record<string, MapMarker>; pins: Record<string, string> } | null>(null);
+  const { m: pinned, pins: advicePins } = useMemo(() => {
+    const pins: Record<string, string> = {};
+    let n = 0;
+    for (const a of advise(slow)) {
+      const site = a.site ?? (a.action && 'site' in a.action ? (a.action.site as string) : undefined);
+      if (!site || pins[site] || markers[site]?.badge || markers[site]?.hidden || !markers[site]) continue;
+      pins[site] = String(++n);
+      if (n >= 3) break;
+    }
+    const sig = Object.entries(pins).map(([k, v]) => `${k}${v}`).join('|');
+    if (pinsRef.current?.sig === sig && pinsRef.current.m === markers) return pinsRef.current;
+    const m = sig ? Object.fromEntries(Object.entries(markers).map(([id, k]) => [id, pins[id] ? { ...k, badge: pins[id] } : k])) : markers;
+    pinsRef.current = { sig, m, pins };
+    return pinsRef.current;
+  }, [slow, markers]);
   alertRef.current = alertGroups(watch).map((g) => g.panel);
   const badges = useMemo(() => panelBadges(slow, watch, unread), [slow, watch, unread]);
   const group = groupOf(panel);
@@ -795,7 +813,7 @@ export default function Shell({ initial, onMenu }: { initial: SimState; onMenu: 
       <div className="absolute inset-0 z-0">
           <MapView
             key={state.world ?? 'classic'}
-            markers={markers}
+            markers={pinned}
             shipments={shipments}
             routeUse={routeUse}
             crisisRegion={state.crisis?.region ?? null}
@@ -949,7 +967,7 @@ export default function Shell({ initial, onMenu }: { initial: SimState; onMenu: 
             {panel === 'strategy' && <StrategyPanel state={state} act={act} />}
             {panel === 'money' && <MoneyPanel state={state} act={act} />}
             {panel === 'guide' && <GuidePanel />}
-            {panel === 'home' && <HomePanel state={slow} act={act} seen={seen} unread={unread} onPanel={setPanel} onSite={select} onLine={showMaterial} onMaterial={showMaterial} />}
+            {panel === 'home' && <HomePanel state={slow} pins={advicePins} act={act} seen={seen} unread={unread} onPanel={setPanel} onSite={select} onLine={showMaterial} onMaterial={showMaterial} />}
             {panel === 'inbox' && <InboxPanel state={state} readKey={readKey} tip={tip} onMarkRead={markRead} onPanel={setPanel} onSite={select} />}
             </Suspense>
             </PanelBoundary>

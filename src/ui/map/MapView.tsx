@@ -23,7 +23,9 @@ export interface MapMarker {
   name?: string;
 }
 /** What a site's badge means, for screen readers. */
-const BADGE_WORDS: Record<string, string> = { '?': 'not qualified', '!': 'rounds to retire', CP: 'chokepoint' };
+const BADGE_WORDS: Record<string, string> = { '?': 'not qualified', '!': 'rounds to retire', CP: 'chokepoint', '1': 'advice step 1', '2': 'advice step 2', '3': 'advice step 3' };
+/** A badge that is a number is one of the advisor's steps (21.0): drawn in command amber, not the site's status colour. */
+const isPin = (b: string) => /^[0-9]$/.test(b);
 export interface MapShipment {
   id: number;
   /** Site ids along the way. */
@@ -660,7 +662,7 @@ const SitesLayer = memo(function SitesLayer({ S, markers, selected, focused, hov
             <SiteArt kind={kind} size={m * 1.12} tone={mk?.tone} owner={s.owner} rim={OWNER_COLOR[s.owner]} />
             {mk?.badge && (
               <g transform={`translate(${h - 2} ${-h - 3})`}>
-                <rect x={0} y={-6.5} width={8 + mk.badge.length * 5.6} height={13} rx={6.5} fill={col} stroke="rgba(6, 11, 20, 0.9)" strokeWidth={1.2} />
+                <rect x={0} y={-6.5} width={8 + mk.badge.length * 5.6} height={13} rx={isPin(mk.badge) ? 2 : 6.5} fill={isPin(mk.badge) ? ops('amber') : col} stroke="rgba(6, 11, 20, 0.9)" strokeWidth={1.2} />
                 <text x={4 + mk.badge.length * 2.8} y={3.2} textAnchor="middle" fontFamily={FONT_MONO} fontWeight={700} fontSize={9} fill="#06111f">
                   {mk.badge}
                 </text>

@@ -21,7 +21,10 @@ export default function AdvisorCard({
   onSite,
   onMaterial,
   hideDecisions = false,
+  pins,
 }: {
+  /** The advisor's steps numbered on the map (21.0), by site: the card shows the same number. */
+  pins?: Record<string, string>;
   /** Leave out the "answer the decisions" move where the screen has its own button for them. */
   hideDecisions?: boolean;
   state: SimState;
@@ -55,6 +58,18 @@ export default function AdvisorCard({
   const plan = useMemo(() => (planOpen ? threeMonthPlan(snap) : []), [snap, planOpen]);
   const diagnosis = useMemo(() => (whyOpen ? diagnose(snap) : []), [snap, whyOpen]);
 
+  const pinOf = (a: Advice) => {
+    const site = a.site ?? (a.action && 'site' in a.action ? (a.action.site as string) : undefined);
+    return site ? pins?.[site] : undefined;
+  };
+  const Pin = ({ a }: { a: Advice }) => {
+    const n = pinOf(a);
+    return n ? (
+      <span className="mr-1.5 inline-block rounded-sm bg-ops-amber px-1 font-mono text-[10px] font-bold leading-[14px] text-[#06111f]" title={`Pin ${n} on the map`} aria-label={`map pin ${n}`}>
+        {n}
+      </span>
+    ) : null;
+  };
   const go = (a: Advice) => (a.panel ? onPanel(a.panel) : a.site ? onSite(a.site) : a.material ? onMaterial(a.material) : undefined);
   return (
     <section className="border-b border-ops-line/60 p-3 text-[11px]" aria-label="Advisor">
@@ -127,7 +142,7 @@ export default function AdvisorCard({
           <>
             {first && (
               <div className="mb-1.5">
-                <ChoiceCard as="div" tone={first.tone === 'bad' ? 'red' : 'amber'} eyebrow="Next step" icon={<Icon name={adviceIcon(first.id)} size={16} />} title={first.title}>
+                <ChoiceCard as="div" tone={first.tone === 'bad' ? 'red' : 'amber'} eyebrow="Next step" icon={<Icon name={adviceIcon(first.id)} size={16} />} title={<><Pin a={first} />{first.title}</>}>
                   <div className="mt-0.5 text-ops-dim">{first.why}</div>
                   {first.action && whatItDoes(state, first.action) && <div className="mt-0.5 text-ops-cyan">↳ {whatItDoes(state, first.action)}</div>}
                   {first.tradeoff && <div className="mt-0.5 text-ops-amber/90">{first.tradeoff}</div>}
@@ -151,7 +166,7 @@ export default function AdvisorCard({
                 <li key={a.id} className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2 rounded border p-2 ${TONE[a.tone]}`}>
                   <Icon name={adviceIcon(a.id)} className={`mt-0.5 ${a.tone === 'bad' ? 'text-ops-red' : a.tone === 'warn' ? 'text-ops-amber' : 'text-ops-dim'}`} />
                   <span className="min-w-0">
-                    <span className="text-white">{a.title}</span>
+                    <span className="text-white"><Pin a={a} />{a.title}</span>
                     <span className="block text-[10px] text-ops-dim">{a.why}</span>
                     {a.action && whatItDoes(state, a.action) && <span className="block text-[10px] text-ops-cyan">↳ {whatItDoes(state, a.action)}</span>}
                     {a.tradeoff && <span className="block text-[10px] text-ops-amber/90">{a.tradeoff}</span>}
