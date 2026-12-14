@@ -85,6 +85,10 @@ function noise(start: number, dur: number, freq: number, gain = 0.04, q = 1.2, t
  * like bronze, not like a flute), each dying away at its own rate.
  */
 function strike(freq: number, start = 0, gain = 0.05, ring = 1.4): void {
+  // A little life (21.0): each strike lands a hair sharp or flat and a touch louder or softer, so a sound heard a
+  // hundred times is never quite the same twice. Sound only, never the game: Math.random is fine here.
+  freq *= 1 + (Math.random() - 0.5) * 0.016;
+  gain *= 0.88 + Math.random() * 0.24;
   const partials: [number, number, number][] = [
     [1, 1, 1],
     [2.76, 0.55, 0.6],
@@ -99,6 +103,17 @@ function strike(freq: number, start = 0, gain = 0.05, ring = 1.4): void {
 function brass(freq: number, start: number, dur: number, gain = 0.035): void {
   tone(freq, start, dur, 'sawtooth', gain, undefined, 900);
   tone(freq * 1.005, start, dur, 'sawtooth', gain * 0.7, undefined, 700);
+}
+
+/**
+ * The Forge signature (21.0): an original four-note figure (up a fifth, down a step, up to the octave) struck on
+ * bronze. It is the game's own sound, heard at its big moments.
+ */
+const SIGNATURE = [293.66, 440, 392, 587.33];
+function signature(start: number, gain: number, minor = false): void {
+  // The minor turn, for a dismissal: the last note falls to the minor third instead of climbing to the octave.
+  const notes = minor ? [293.66, 440, 392, 349.23] : SIGNATURE;
+  notes.forEach((f, i) => strike(f, start + i * 0.16, gain * (i === 3 ? 1.15 : 1), i === 3 ? 1.8 : 1));
 }
 
 export const sfx = {
@@ -172,10 +187,23 @@ export const sfx = {
   },
   /** A big moment (20.5): three bell notes rising over a soft brass swell, distinct from routine good news. */
   moment: () => {
-    strike(392, 0, 0.024, 1.1);
-    strike(523, 0.14, 0.024, 1.1);
-    strike(784, 0.28, 0.026, 1.6);
-    brass(196, 0.05, 1.2, 0.018);
+    signature(0, 0.024);
+    brass(146.83, 0.05, 1.4, 0.018);
+  },
+  /** Dismissed (21.0): the signature turned minor over low brass. */
+  dismissal: () => {
+    signature(0, 0.026, true);
+    brass(73.4, 0.1, 1.8, 0.03);
+  },
+  /** An order given (21.0): a firm stamp and a short clack, the paper going out. */
+  commit: () => {
+    noise(0, 0.05, 220, 0.05, 0.9, 'lowpass');
+    noise(0.045, 0.02, 3200, 0.025, 4);
+  },
+  /** An order refused (21.0): a dull double knock. */
+  refused: () => {
+    tone(140, 0, 0.09, 'triangle', 0.035);
+    tone(118, 0.1, 0.12, 'triangle', 0.03);
   },
   /** Research or building finished: the anvil. */
   done: () => {
@@ -193,10 +221,10 @@ export type SoundId = keyof typeof sfx;
 
 /** How weighty each sound is: a lesser sound never cuts across a weightier one just played. */
 const PRIORITY: Record<SoundId, number> = {
-  click: 0, speed: 1, pause: 1, resume: 1, month: 2, done: 3, success: 3, moment: 5, decision: 4, failure: 4, crowd: 5, spy: 5, cyber: 5, fanfare: 5, alert: 6, blackout: 7, rival: 8, alarm: 9,
+  click: 0, commit: 1, refused: 1, dismissal: 9, speed: 1, pause: 1, resume: 1, month: 2, done: 3, success: 3, moment: 5, decision: 4, failure: 4, crowd: 5, spy: 5, cyber: 5, fanfare: 5, alert: 6, blackout: 7, rival: 8, alarm: 9,
 };
 /** The least time, in real milliseconds, before the same sound plays again. */
-const COOLDOWN: Partial<Record<SoundId, number>> = { click: 40, speed: 60, pause: 150, resume: 150, month: 20000 };
+const COOLDOWN: Partial<Record<SoundId, number>> = { click: 40, commit: 120, refused: 200, speed: 60, pause: 150, resume: 150, month: 20000 };
 const EVENT_COOLDOWN = 1500;
 /** After an event sound, lesser sounds wait this long (so a burst of news at 8× is one sound, not a chord). */
 const HOLD = 700;

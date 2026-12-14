@@ -141,6 +141,9 @@ export default function Shell({ initial, onMenu }: { initial: SimState; onMenu: 
         next.timer = window.setTimeout(() => {
           pending.current = null;
           const note = noteFor(next.before, next.after, next.n, next.why, pointer.current);
+          // An order has a sound of its own (21.0): a stamp when it goes out, a knock when it is refused.
+          if (next.n > 0) play('commit');
+          else if (next.why) play('refused');
           setActNote(note);
           setLastDone(note);
         }, 40);
@@ -409,6 +412,13 @@ export default function Shell({ initial, onMenu }: { initial: SimState; onMenu: 
     if (inDebt && !wasInDebt.current) play('failure');
     wasInDebt.current = inDebt;
   }, [inDebt]);
+  // The end of a term is heard (21.0): the signature for a term served, turned minor for a dismissal.
+  const outcomeWas = useRef(state.outcome);
+  useEffect(() => {
+    if (outcomeWas.current === 'running' && state.outcome === 'dismissed') play('dismissal');
+    else if (outcomeWas.current === 'running' && state.outcome === 'complete') play('moment');
+    outcomeWas.current = state.outcome;
+  }, [state.outcome]);
   const months = useRef(state.history.length);
   useEffect(() => {
     if (state.history.length > months.current) play('month');
