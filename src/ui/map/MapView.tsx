@@ -761,8 +761,8 @@ function shipPoint(legs: Leg[], s: number): { p: G.Pt; mode: string } | null {
  * (cab windows, a ship's bridge and containers, a cockpit) so each reads as the real thing at a glance.
  */
 const VEHICLE: Record<string, string> = {
-  // A locomotive pulling three wagons.
-  rail: 'M8 -2.6H0V2.6H8L10 1.2V-1.2ZM-1.5 -2.4H-9V2.4H-1.5ZM-10.5 -2.4H-18V2.4H-10.5ZM-19.5 -2.4H-27V2.4H-19.5Z',
+  // A locomotive pulling two wagons (short, so a train never hides the site it is leaving).
+  rail: 'M8 -2.6H0V2.6H8L10 1.2V-1.2ZM-1.5 -2.4H-9V2.4H-1.5ZM-10.5 -2.4H-18V2.4H-10.5Z',
   // A lorry: cab ahead of its trailer.
   road: 'M7 -2.4H3V2.4H7L8.5 1.2V-1.2ZM2 -2.8H-10V2.8H2Z',
   // A cargo ship: pointed bow, square stern.
@@ -771,7 +771,7 @@ const VEHICLE: Record<string, string> = {
   air: 'M11 0L7 -1.3H2L-3 -9H-5.5L-3 -1.3H-7.5L-10 -4H-11.5L-10.5 0L-11.5 4H-10L-7.5 1.3H-3L-5.5 9H-3L2 1.3H7Z',
 };
 const DETAIL: Record<string, string> = {
-  rail: 'M5.4 -1.9H7.4V1.9H5.4ZM-8 -0.5H-2.5V0.5H-8ZM-17 -0.5H-11.5V0.5H-17ZM-26 -0.5H-20.5V0.5H-26Z',
+  rail: 'M5.4 -1.9H7.4V1.9H5.4ZM-8 -0.5H-2.5V0.5H-8ZM-17 -0.5H-11.5V0.5H-17Z',
   road: 'M5.3 -1.9H6.5V1.9H5.3ZM-9 -0.4H1V0.4H-9Z',
   sea: 'M-8.5 -2.8H-5V2.8H-8.5ZM-3.5 -2.8H0.5V-0.3H-3.5ZM-3.5 0.3H0.5V2.8H-3.5ZM1.5 -2.8H5V2.8H1.5Z',
   air: 'M8 -0.7H9.8V0.7H8Z',
@@ -805,7 +805,7 @@ function placeShipment(sh: MapShipment, t: number | null, k: number, vz = 1): Sh
   const ahead = at < total - 1e-6 ? shipPoint(legs, Math.min(total, at + 3 * k))!.p : p;
   const deg = (Math.atan2(ahead[1] - back[1], ahead[0] - back[0]) * 180) / Math.PI;
   const wake = head.mode === 'sea' ? G.linePath([at - 22 * k, at - 10 * k, at].map((v) => G.clampToFrame(shipPoint(legs, v)!.p))) : null;
-  return { transform: `translate(${p[0]} ${p[1]}) rotate(${deg}) scale(${k * 1.3 * vz})`, mode: head.mode, color: sh.color ?? MODE_COLOR[head.mode] ?? ops('text'), wake };
+  return { transform: `translate(${p[0]} ${p[1]}) rotate(${deg}) scale(${k * 1.1 * vz})`, mode: head.mode, color: sh.color ?? MODE_COLOR[head.mode] ?? ops('text'), wake };
 }
 
 interface ShipNodes {

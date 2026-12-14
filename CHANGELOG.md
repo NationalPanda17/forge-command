@@ -1,5 +1,37 @@
 # Changelog
 
+## 21.0.0: a game you can see (studio review Phase 1)
+
+- **Sites are drawn as buildings.** Every kind of site has its own small building:
+  - arsenal halls with chimneys;
+  - refinery tanks and a column;
+  - a mine headframe and spoil heap;
+  - port cranes and containers;
+  - an airfield runway and hangar;
+  - and the rest of the kinds.
+
+  Working plants smoke. The pad under a building shows its owner, as before.
+- **Light means strain.** Colour on the map now marks only what needs you:
+  - a site that is short of something shows an amber light;
+  - a site that is down glows red;
+  - an idle site fades;
+  - a site running well is quiet.
+
+  Vehicles, roads and freight flows are in natural colours, so amber and red stand out.
+- **Towns are places.** Each town is a cluster of buildings and streets, sized by its population, with a civic
+  building in the capital.
+- **Vehicles look like what they are:** trains with wagons, lorries, cargo ships and transport aircraft. They grow
+  when you zoom in.
+- **The map key** shows the buildings and the new status lights.
+- **Sound:**
+  - An original four-note signature plays at big moments and at the end of a term. It turns minor if you are
+    dismissed.
+  - Giving an order stamps, and a refused order knocks.
+  - Struck notes vary slightly, so they never repeat exactly.
+- **Fixed:** a monthly change that rounds to zero no longer shows a red down arrow.
+- **Faster map:** vehicles move without redrawing the map, and at most 160 are drawn at once. `scripts/frame-budget.ts`
+  measures frame times at 8x.
+
 ## 20.7.1: design pass results
 
 - **The design pass is complete.** `docs/design-pass.md` now ends with Phase 5:
