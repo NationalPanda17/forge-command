@@ -16,6 +16,7 @@ import { Explain } from '../ui/Explain';
 import { rateWhy } from './explain';
 import { money, qty } from '../ui/format';
 import { controllerOf } from '../sim/hotseat';
+import { SiteArt } from '../ui/map/siteArt';
 
 const OWNER = { state: 'Yours', private: 'Private company', foreign: 'Foreign supplier' } as const;
 
@@ -73,8 +74,16 @@ export default function SitePanel({ state, siteId, act, onMaterial }: { state: S
   return (
     <div className="space-y-3 p-3 text-[11px]">
       <header>
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 className="font-sans text-[18px] font-semibold text-white">{site.plantName ?? def.name}</h2>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            {/* The place itself (21.0): the same building the map draws, at plate size. */}
+            {def.kind !== 'plot' && (
+              <svg width={42} height={38} viewBox="-20 -20 40 37" aria-hidden="true" className="shrink-0 rounded-sm bg-black/25">
+                <SiteArt kind={site.plantKind ?? def.kind} size={30} owner={def.owner} rim={mine ? 'rgb(var(--ops-amber))' : def.owner === 'foreign' ? 'rgb(var(--ops-violet))' : 'rgb(var(--ops-dim))'} tone={site.status !== 'active' ? 'bad' : 'ok'} />
+              </svg>
+            )}
+            <h2 className="min-w-0 font-sans text-[18px] font-semibold text-white">{site.plantName ?? def.name}</h2>
+          </div>
           <Chip tone={mine ? 'border-ops-amber/60 text-ops-amber' : def.owner === 'foreign' ? 'border-ops-violet/60 text-ops-violet' : 'border-ops-line text-ops-dim'}>{OWNER[def.owner]}</Chip>
         </div>
         <div className="text-[10px] text-ops-dim">
