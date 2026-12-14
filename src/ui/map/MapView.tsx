@@ -756,18 +756,28 @@ function shipPoint(legs: Leg[], s: number): { p: G.Pt; mode: string } | null {
   return { p: last.pts[last.pts.length - 1], mode: last.mode };
 }
 
-/** Vehicle outlines in screen pixels, pointing along +x. */
+/**
+ * Vehicles (21.0), in screen pixels pointing along +x: a silhouette in the mode's livery, and a darker detail layer
+ * (cab windows, a ship's bridge and containers, a cockpit) so each reads as the real thing at a glance.
+ */
 const VEHICLE: Record<string, string> = {
-  // Locomotive and two wagons.
-  rail: 'M6 -2.4H-1V2.4H6L7.5 1V-1ZM-2.5 -2.2H-8.5V2.2H-2.5ZM-10 -2.2H-16V2.2H-10Z',
-  // A cargo ship: pointed bow, bridge aft.
-  sea: 'M9 0L4 -3.4H-7L-8 -1.6V1.6L-7 3.4H4Z',
-  // A truck: cab ahead of a box body.
-  road: 'M6 -2.2H2.5V2.2H6L7 1V-1ZM1.5 -2.6H-7V2.6H1.5Z',
+  // A locomotive pulling three wagons.
+  rail: 'M8 -2.6H0V2.6H8L10 1.2V-1.2ZM-1.5 -2.4H-9V2.4H-1.5ZM-10.5 -2.4H-18V2.4H-10.5ZM-19.5 -2.4H-27V2.4H-19.5Z',
+  // A lorry: cab ahead of its trailer.
+  road: 'M7 -2.4H3V2.4H7L8.5 1.2V-1.2ZM2 -2.8H-10V2.8H2Z',
+  // A cargo ship: pointed bow, square stern.
+  sea: 'M12 0L6 -4H-9L-10.5 -2V2L-9 4H6Z',
   // A transport aircraft.
-  air: 'M8 0L5 -1H1L-3 -7H-5L-2.5 -1H-6L-8 -3H-9L-8 0L-9 3H-8L-6 1H-2.5L-5 7H-3L1 1H5Z',
+  air: 'M11 0L7 -1.3H2L-3 -9H-5.5L-3 -1.3H-7.5L-10 -4H-11.5L-10.5 0L-11.5 4H-10L-7.5 1.3H-3L-5.5 9H-3L2 1.3H7Z',
 };
-const BRIDGE = 'M-5 -2H-2V2H-5Z';
+const DETAIL: Record<string, string> = {
+  rail: 'M5.4 -1.9H7.4V1.9H5.4ZM-8 -0.5H-2.5V0.5H-8ZM-17 -0.5H-11.5V0.5H-17ZM-26 -0.5H-20.5V0.5H-26Z',
+  road: 'M5.3 -1.9H6.5V1.9H5.3ZM-9 -0.4H1V0.4H-9Z',
+  sea: 'M-8.5 -2.8H-5V2.8H-8.5ZM-3.5 -2.8H0.5V-0.3H-3.5ZM-3.5 0.3H0.5V2.8H-3.5ZM1.5 -2.8H5V2.8H1.5Z',
+  air: 'M8 -0.7H9.8V0.7H8Z',
+};
+/** Vehicles grow as you zoom in, to about twice their size, so a close view shows them. */
+const vehicleZoom = (S: number) => Math.min(2.1, Math.max(1, 1 + 0.45 * Math.log2(Math.max(1, S))));
 
 /** At most this many vehicles are drawn (21.0): beyond it the busiest map would cost more per frame than it shows. */
 const MAX_VEHICLES = 160;
@@ -784,7 +794,7 @@ interface ShipPlace {
 }
 
 /** Where a shipment is at clock time t, and how it is drawn there. */
-function placeShipment(sh: MapShipment, t: number | null, k: number): ShipPlace | null {
+function placeShipment(sh: MapShipment, t: number | null, k: number, vz = 1): ShipPlace | null {
   const { legs, total } = legsFor(sh.path, sh.mode);
   const prog = t !== null && sh.depart !== undefined && sh.arrive !== undefined ? (t - sh.depart) / Math.max(0.5, sh.arrive - sh.depart) : sh.progress;
   const at = Math.max(0, Math.min(1, prog)) * total;
@@ -795,7 +805,7 @@ function placeShipment(sh: MapShipment, t: number | null, k: number): ShipPlace 
   const ahead = at < total - 1e-6 ? shipPoint(legs, Math.min(total, at + 3 * k))!.p : p;
   const deg = (Math.atan2(ahead[1] - back[1], ahead[0] - back[0]) * 180) / Math.PI;
   const wake = head.mode === 'sea' ? G.linePath([at - 22 * k, at - 10 * k, at].map((v) => G.clampToFrame(shipPoint(legs, v)!.p))) : null;
-  return { transform: `translate(${p[0]} ${p[1]}) rotate(${deg}) scale(${k * 1.3})`, mode: head.mode, color: sh.color ?? MODE_COLOR[head.mode] ?? ops('text'), wake };
+  return { transform: `translate(${p[0]} ${p[1]}) rotate(${deg}) scale(${k * 1.3 * vz})`, mode: head.mode, color: sh.color ?? MODE_COLOR[head.mode] ?? ops('text'), wake };
 }
 
 interface ShipNodes {
@@ -808,6 +818,7 @@ interface ShipNodes {
 
 const ShipmentsLayer = memo(function ShipmentsLayer({ S, shipments, clock, paused, aggregate }: { S: number; shipments: MapShipment[]; clock?: () => number; paused?: boolean; aggregate?: boolean }) {
   const k = 1 / S;
+  const vz = vehicleZoom(S);
   const shown = useMemo(() => (shipments.length > MAX_VEHICLES ? shipments.slice(0, MAX_VEHICLES) : shipments), [shipments]);
   // The drawn elements of each vehicle, so a frame moves them without React redrawing the layer (21.0). Before, every
   // vehicle was rebuilt through React on every animation frame.
@@ -827,7 +838,7 @@ const ShipmentsLayer = memo(function ShipmentsLayer({ S, shipments, clock, pause
         for (const sh of shownRef.current) {
           const n = nodes.current.get(sh.id);
           if (!n?.g) continue;
-          const pl = placeShipment(sh, t, k);
+          const pl = placeShipment(sh, t, k, vz);
           if (!pl) continue;
           n.g.setAttribute('transform', pl.transform);
           if (pl.mode !== n.mode) {
@@ -835,7 +846,7 @@ const ShipmentsLayer = memo(function ShipmentsLayer({ S, shipments, clock, pause
             n.mode = pl.mode;
             n.body?.setAttribute('d', VEHICLE[pl.mode] ?? VEHICLE.road);
             n.body?.setAttribute('fill', pl.color);
-            n.bridge?.setAttribute('display', pl.mode === 'sea' ? 'inline' : 'none');
+            n.bridge?.setAttribute('d', DETAIL[pl.mode] ?? DETAIL.road);
           }
           if (n.wake) {
             if (pl.wake) {
@@ -849,7 +860,7 @@ const ShipmentsLayer = memo(function ShipmentsLayer({ S, shipments, clock, pause
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [clock, paused, aggregate, k]);
+  }, [clock, paused, aggregate, k, vz]);
 
   if (aggregate) {
     // Zoomed out or on a small screen: one moving flow line per busy route instead of every vehicle.
@@ -877,7 +888,7 @@ const ShipmentsLayer = memo(function ShipmentsLayer({ S, shipments, clock, pause
   return (
     <g pointerEvents="none">
       {shown.map((sh) => {
-        const pl = placeShipment(sh, t0, k);
+        const pl = placeShipment(sh, t0, k, vz);
         if (!pl) return null;
         const keep = (patch: Partial<ShipNodes>) => {
           const n = nodes.current.get(sh.id) ?? { g: null, body: null, bridge: null, wake: null, mode: pl.mode };
@@ -890,7 +901,7 @@ const ShipmentsLayer = memo(function ShipmentsLayer({ S, shipments, clock, pause
             <path ref={(el) => keep({ wake: el })} d={pl.wake ?? ''} display={pl.wake ? 'inline' : 'none'} fill="none" stroke="rgba(220, 236, 250, 0.35)" strokeWidth={2 * k} strokeLinecap="round" />
             <g ref={(el) => keep({ g: el, mode: pl.mode })} className="fcm-vehicle" transform={pl.transform}>
               <path ref={(el) => keep({ body: el })} d={VEHICLE[pl.mode] ?? VEHICLE.road} fill={pl.color} stroke="rgba(6, 11, 20, 0.95)" strokeWidth={1} strokeLinejoin="round" />
-              <path ref={(el) => keep({ bridge: el })} d={BRIDGE} fill="rgba(6, 11, 20, 0.85)" display={pl.mode === 'sea' ? 'inline' : 'none'} />
+              <path ref={(el) => keep({ bridge: el })} d={DETAIL[pl.mode] ?? DETAIL.road} fill="rgba(6, 11, 20, 0.7)" />
             </g>
           </g>
         );
