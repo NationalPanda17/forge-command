@@ -94,7 +94,9 @@ export const DEFAULT_LAYERS: MapLayers = { terrain: true, labels: true, rail: tr
 const ops = (v: string, a?: number) => (a === undefined ? `rgb(var(--ops-${v}))` : `rgb(var(--ops-${v}) / ${a})`);
 
 const SEA = '#07111f';
-const LAND = '#14232b';
+const LAND = '#16262A';
+/** Farmland tints (21.0 map art brief): pasture, grass, stubble, fallow, young crop. Translucent over the relief. */
+const FIELD_TINTS = ['rgba(48, 76, 56, 0.5)', 'rgba(62, 74, 46, 0.45)', 'rgba(84, 78, 58, 0.38)', 'rgba(56, 54, 50, 0.42)', 'rgba(44, 72, 58, 0.45)'];
 const COAST = 'rgba(132, 204, 236, 0.6)';
 const WATER = '#12304c';
 const RIVER = 'rgba(96, 178, 226, 0.8)';
@@ -225,9 +227,6 @@ const Defs = memo(function Defs({ uid }: { uid: string }) {
       <pattern id={`${uid}-hatch`} width={5} height={5} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
         <line x1={0} y1={0} x2={0} y2={5} stroke="rgba(242, 84, 91, 0.2)" strokeWidth={0.6} />
       </pattern>
-      <pattern id={`${uid}-streets`} width={1.3} height={1.3} patternUnits="userSpaceOnUse" patternTransform="rotate(14)">
-        <path d="M0 0H1.3M0 0V1.3" stroke="rgba(201, 216, 236, 0.32)" strokeWidth={0.12} fill="none" />
-      </pattern>
       <pattern id={`${uid}-danger`} width={3} height={3} patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
         <line x1={0} y1={0} x2={0} y2={3} stroke="rgba(242, 84, 91, 0.22)" strokeWidth={0.35} />
       </pattern>
@@ -268,17 +267,14 @@ const StaticGeo = memo(function StaticGeo({ uid, terrain, relief }: { uid: strin
   const geo = G.geography();
   const urban = G.URBAN.map((u) => u.d).join('');
   const lakes = G.LAKES.map((l) => l.d).join('');
+  // The sea by depth (21.0 map art brief): deep, slope and shelf as fills, with one line at the shelf's edge.
   const bands: [number, string][] = [
-    [70, '#081525'],
-    [46, '#0a192b'],
-    [31, 'rgba(56, 214, 245, 0.10)'],
-    [30, '#0b1d31'],
-    [19, 'rgba(56, 214, 245, 0.12)'],
-    [18, '#0d2238'],
-    [9.8, 'rgba(56, 214, 245, 0.14)'],
-    [9, '#0f2840'],
-    [4.2, 'rgba(56, 214, 245, 0.16)'],
-    [3.6, '#112e48'],
+    [70, '#091426'],
+    [46, '#0B1D31'],
+    [30, '#0d2338'],
+    [19, 'rgba(44, 94, 126, 0.35)'],
+    [18, '#0F2A40'],
+    [9, '#112f47'],
   ];
   return (
     <g>
@@ -288,20 +284,28 @@ const StaticGeo = memo(function StaticGeo({ uid, terrain, relief }: { uid: strin
           <path key={i} d={geo.land} stroke={c} strokeWidth={w} />
         ))}
       </g>
+      {/* The grid, on the sea only (21.0): the land covers it, so the land reads as ground and not as a chart. */}
+      <path d={geo.graticule} fill="none" stroke="rgba(56, 214, 245, 0.06)" strokeWidth={1} style={nss} />
+      {/* Surf (21.0): a broken pale line just off the coast; the land covers its inner half. */}
+      <path className="l1" d={geo.land} fill="none" stroke="rgba(191, 217, 230, 0.22)" strokeWidth={3.2} strokeDasharray="6 3" strokeLinejoin="round" />
       <path d={geo.land} fill={LAND} />
       {terrain && relief && (
         <image href={relief} x={G.FRAME.x0} y={G.FRAME.y0} width={G.FRAME_W} height={G.FRAME_H} preserveAspectRatio="none" clipPath={`url(#${uid}-land)`} opacity={0.95} />
       )}
       {terrain && (
         <g clipPath={`url(#${uid}-land)`}>
-          <path d={geo.fields[0]} fill="rgba(150, 170, 110, 0.055)" />
-          <path d={geo.fields[1]} fill="rgba(190, 170, 110, 0.045)" />
-          <path d={geo.fields[2]} fill="rgba(110, 160, 130, 0.06)" />
+          {/* Farmland (21.0): pasture, grass, stubble, fallow and young crop, hedged from a region's zoom. */}
+          {FIELD_TINTS.map((c, i) => (
+            <path key={i} d={geo.fields.tints[i]} fill={c} />
+          ))}
+          <path className="l1" d={geo.fields.hedges} fill="none" stroke="rgba(12, 23, 19, 0.55)" strokeWidth={0.5} style={nss} />
           {geo.contours.map((d, i) => (
             <path key={i} d={d} className={i % 2 ? 'l1' : undefined} fill="none" stroke={i % 2 ? 'rgba(210, 220, 230, 0.08)' : 'rgba(220, 225, 235, 0.15)'} strokeWidth={i % 2 ? 0.6 : 0.85} style={nss} />
           ))}
-          <path d={geo.trees.shade} stroke="rgba(0, 8, 6, 0.35)" strokeWidth={0.6} fill="none" className="l1" />
-          <path d={geo.trees.canopy} fill="rgba(58, 128, 92, 0.42)" stroke="rgba(110, 190, 140, 0.18)" strokeWidth={0.18} />
+          {/* Woods as clumps (21.0): shadow to the south-east, the canopy, highlights to the north-west. */}
+          <path className="l1" d={geo.trees.shade} fill="rgba(8, 19, 14, 0.6)" />
+          <path d={geo.trees.canopy} fill="#25483A" />
+          <path className="l1" d={geo.trees.light} fill="rgba(62, 106, 82, 0.8)" />
         </g>
       )}
       {/* Vardan Directorate */}
@@ -328,8 +332,8 @@ const StaticGeo = memo(function StaticGeo({ uid, terrain, relief }: { uid: strin
       </g>
       <path className="l1" d={G.PIPELINE} fill="none" stroke="rgba(245, 177, 61, 0.55)" strokeWidth={1} strokeDasharray="1 3" strokeLinecap="round" style={nss} />
       {/* Towns */}
-      <path d={urban} fill="rgba(201, 216, 236, 0.11)" stroke="rgba(201, 216, 236, 0.28)" strokeWidth={0.7} style={nss} />
-      <path className="l2" d={urban} fill={`url(#${uid}-streets)`} />
+      {/* Each town's urban patch (21.0): far out it is the town; closer in, its blocks (TownsLayer) sit on it. */}
+      <path d={urban} fill="rgba(46, 54, 64, 0.85)" stroke="rgba(150, 165, 185, 0.3)" strokeWidth={0.7} style={nss} />
       {/* Coastline */}
       <path d={geo.land} fill="none" stroke={COAST} strokeWidth={0.9} strokeLinejoin="round" style={nss} />
       {/* Close-zoom detail */}
@@ -351,8 +355,6 @@ const StaticGeo = memo(function StaticGeo({ uid, terrain, relief }: { uid: strin
       {/* Border */}
       <path d={geo.border} fill="none" stroke="rgba(242, 84, 91, 0.18)" strokeWidth={6} style={nss} />
       <path d={geo.border} fill="none" stroke="rgba(242, 84, 91, 0.9)" strokeWidth={1.4} strokeDasharray="8 3 2 3" style={nss} />
-      {/* Grid */}
-      <path d={geo.graticule} fill="none" stroke="rgba(56, 214, 245, 0.07)" strokeWidth={1} style={nss} />
       <rect x={G.FRAME.x0} y={G.FRAME.y0} width={G.FRAME_W} height={G.FRAME_H} fill={`url(#${uid}-vignette)`} pointerEvents="none" />
     </g>
   );
