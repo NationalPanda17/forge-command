@@ -4,7 +4,7 @@ import { TRAITS } from '../sim/cast';
 import { REPLACE_DAYS, REPLACE_GAIN, replaceCost } from '../sim/scenarios';
 import { CONTRACT_DISCOUNT, expandCost, investCost, qualifyCost, refurbishCost, repairCost, validate, type SimAction } from '../sim/actions';
 import { BASE_LINES } from '../sim/fight';
-import { baseDailyDraw, crewNeed, inbound, inputRates, lotQty, processRate } from '../sim/selectors';
+import { baseDailyDraw, crewNeed, inbound, inputDays, inputRates, lotQty, processRate } from '../sim/selectors';
 import type { RunLevel, SimState } from '../sim/types';
 import { MATERIALS, RECIPES, REGIONS, SITE_BY_ID, type LineId, type MaterialId } from '../sim/world';
 import { Bar, Btn, Chip, NumberInput, Segmented } from '../ui/kit';
@@ -157,7 +157,7 @@ export default function SitePanel({ state, siteId, act, onMaterial }: { state: S
                     // first, with a mark as well as a colour so a short part stands out in either palette.
                     const rate = Math.max(1e-6, processRate(state, site, p));
                     const rows = (Object.entries(rec.inputs) as [MaterialId, number][])
-                      .map(([m2, q]) => ({ m2, q, days: (site.stock[m2] ?? 0) / Math.max(1e-6, rate * q) }))
+                      .map(([m2, q]) => ({ m2, q, days: inputDays(site.stock[m2] ?? 0, rate, q, rec.scrap) }))
                       .sort((x, y) => x.days - y.days);
                     return (
                       <div className="mt-1">
@@ -171,7 +171,7 @@ export default function SitePanel({ state, siteId, act, onMaterial }: { state: S
                                   {qty(q)} <MatLink m={m2} />
                                 </span>
                                 <span className={`whitespace-nowrap ${tone}`} title="Days of this part in stock here, at today's rate">
-                                  {mark} {days >= 99 ? '99+' : Math.floor(days)}d
+                                  {mark} {days >= 99 ? '99+' : days}d
                                 </span>
                               </li>
                             );
