@@ -62,6 +62,8 @@ export interface MapViewProps {
   markers: Record<string, MapMarker>;
   shipments: MapShipment[];
   routeUse?: Record<string, number>; // ROUTE_KEY -> 0..1 utilisation, tint routes that are busy
+  /** Sea lanes the season slows (ROUTE_KEYs): drawn with ice along them when the Weather layer is on. */
+  iced?: string[];
   crisisRegion?: RegionId | null; // glow the region in red
   selected: string | null;
   onSelect: (siteId: string | null) => void;
@@ -394,7 +396,7 @@ function busyColor(u: number | undefined, base: string): string {
 }
 
 export const RoutesLayer = memo(
-  function RoutesLayer({ layers, use, network, showPlans, highlight }: { layers: MapLayers; use: Record<string, number> | undefined; sig: string; network?: MapNetwork; showPlans?: boolean; highlight?: string | null }) {
+  function RoutesLayer({ layers, use, network, showPlans, highlight, iced }: { layers: MapLayers; use: Record<string, number> | undefined; sig: string; network?: MapNetwork; showPlans?: boolean; highlight?: string | null; iced?: string[] }) {
     const built = G.CANDIDATE_GEOMS.filter((g) => network?.built.includes(g.id));
     const live = [...G.ROUTE_GEOMS, ...built];
     const by = (m: string) => live.filter((g) => g.mode === m);
@@ -451,6 +453,13 @@ export const RoutesLayer = memo(
               <g key={`s-${g.key}`}>
                 {u !== undefined && u >= 0.6 && <path d={g.d} stroke={busyColor(u, '')} strokeOpacity={0.25} strokeWidth={5} style={nss} />}
                 <path d={g.d} stroke={busyColor(u, ops('cyan', 0.7))} strokeWidth={1.3} strokeDasharray="7 5" style={nss} />
+                {/* Winter ice on the lane (21.0): a pale crust with floes along it, where the season slows the ships. */}
+                {iced?.includes(g.key) && (
+                  <>
+                    <path d={g.d} stroke="rgba(226, 240, 252, 0.28)" strokeWidth={6} style={nss} />
+                    <path d={g.d} stroke="#eef7ff" strokeWidth={3} strokeDasharray="1.5 6" strokeLinecap="round" style={nss} />
+                  </>
+                )}
               </g>
             );
           })}
@@ -1121,7 +1130,7 @@ const NO_CITY_LABELS: (Placed | null)[] = CITIES.map(() => null);
 // ---------- The map ----------
 
 export default function MapView(props: MapViewProps): JSX.Element {
-  const { markers, shipments, routeUse, crisisRegion = null, selected, onSelect, layers, height = 560, network, showPlans = false, highlight = null, ripples = [], clock, weather = null } = props;
+  const { markers, shipments, routeUse, iced, crisisRegion = null, selected, onSelect, layers, height = 560, network, showPlans = false, highlight = null, ripples = [], clock, weather = null } = props;
   const uid = `fcm${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const wrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -1583,7 +1592,7 @@ export default function MapView(props: MapViewProps): JSX.Element {
   );
 
   const netSig = network ? `${network.built.join(',')}|${Object.entries(network.upgrades).map(([k, v]) => `${k}=${v}`).join(',')}|${network.building.join(',')}|${network.upgrading.join(',')}` : '';
-  const useSig = `${routeUse ? Object.entries(routeUse).map(([k, v]) => `${k}:${v >= 0.85 ? 2 : v >= 0.6 ? 1 : 0}`).join(',') : ''}#${netSig}#${showPlans ? 1 : 0}#${highlight ?? ''}`;
+  const useSig = `${routeUse ? Object.entries(routeUse).map(([k, v]) => `${k}:${v >= 0.85 ? 2 : v >= 0.6 ? 1 : 0}`).join(',') : ''}#${netSig}#${showPlans ? 1 : 0}#${highlight ?? ''}#${layers.weather && iced?.length ? iced.join(',') : ''}`;
 
   return (
     <div
@@ -1625,7 +1634,7 @@ export default function MapView(props: MapViewProps): JSX.Element {
               <RegionLayer uid={uid} show={layers.regions} crisis={crisisRegion} />
               {/* Towns as clusters of buildings (21.0), under the routes and the sites. */}
               <TownsLayer world={CITIES.map((c) => c.name).join('|')} night={layers.night} />
-              <RoutesLayer layers={layers} use={routeUse} sig={useSig} network={network} showPlans={showPlans} highlight={highlight} />
+              <RoutesLayer layers={layers} use={routeUse} sig={useSig} network={network} showPlans={showPlans} highlight={highlight} iced={layers.weather ? iced : undefined} />
             </g>
             {/* The full-window map (19.3) has no sheet: the world fades into fog at its edges and the fog runs to the screen's. */}
             {props.bare && <EdgeFog uid={uid} />}

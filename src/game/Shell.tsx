@@ -2,7 +2,7 @@
 import { Suspense, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { lazyPart } from '../ui/lazyPart';
 import { PanelBoundary } from '../ui/ErrorBoundary';
-import { monthOfYear, seasonOf } from '../sim/living';
+import { monthOfYear, seasonOf, weatherFactor } from '../sim/living';
 import { Hearing } from './Hearing';
 import { Handover, HotseatChip } from './Hotseat';
 import StoryPanel, { Briefing } from './StoryPanel';
@@ -473,6 +473,11 @@ export default function Shell({ initial, onMenu }: { initial: SimState; onMenu: 
       })),
     [state.shipments, state.day],
   );
+  // Sea lanes the season slows (21.0): winter ice in the north, drawn on the lanes themselves.
+  const month = monthOfYear(state.day);
+  const iced = useMemo(() => ROUTES.filter((r) => r.mode === 'sea' && weatherFactor(state, r.a, r.b, 'sea') < 1).map((r) => ROUTE_KEY(r.a, r.b)),
+    // Seasons change by the month; the icebreaker changes the figure but not which lanes are slowed.
+    [month, state.settings?.seasons]);
   const routeUse = useMemo(() => Object.fromEntries(ROUTES.map((r) => [ROUTE_KEY(r.a, r.b), (state.routeLoad[ROUTE_KEY(r.a, r.b)] ?? 0) / r.cap])), [state.routeLoad]);
   const ready = readiness(state);
   const select = (id: string | null) => {
@@ -577,7 +582,6 @@ export default function Shell({ initial, onMenu }: { initial: SimState; onMenu: 
     ];
     return [...out, ...placeCommands(state, { panel: setPanel, site: select, material: showMaterial })];
     // Rebuilt only while the palette is open.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [palette ? state : null, palette, speed, held, unread, audioPrefs]);
 
   const banner = pausedBy as { text: string; tone: string; site?: string; more?: number } | null;
@@ -831,6 +835,7 @@ export default function Shell({ initial, onMenu }: { initial: SimState; onMenu: 
             markers={pinned}
             shipments={shipments}
             routeUse={routeUse}
+            iced={iced}
             crisisRegion={state.crisis?.region ?? null}
             selected={selected}
             onSelect={select}
