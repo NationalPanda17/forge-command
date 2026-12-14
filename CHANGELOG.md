@@ -28,7 +28,15 @@
     dismissed.
   - Giving an order stamps, and a refused order knocks.
   - Struck notes vary slightly, so they never repeat exactly.
-- **Fixed:** a monthly change that rounds to zero no longer shows a red down arrow.
+- **Clearer panels:**
+  - Home shows each number's trend and monthly change; the header keeps the numbers themselves.
+  - The Board tab is now **Decisions**, and Courier is now **Newspaper**. The command palette still finds the old
+    names.
+  - Panel reading text is half a step larger.
+- **Fixed:**
+  - A monthly change that rounds to zero no longer shows a red down arrow.
+  - The map's scale and north arrow no longer cover sites in the corners (the Skerry Isles, or an off-map supplier at
+    1100px). The plate takes the first clear spot, or steps aside.
 - **Faster map:** vehicles move without redrawing the map, and at most 160 are drawn at once. `scripts/frame-budget.ts`
   measures frame times at 8x.
 
