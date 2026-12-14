@@ -34,6 +34,8 @@
 - **Key staff as cards:** each role is a card with the holder's portrait, skill and what they bring, a clear Let go button, and the candidates below with their faces.
 - **The log has icons:** each entry shows its kind (the rival, strikes, money, power, sabotage, good news…) as an icon on a tile in its tone.
 - **A painted map:** the land is shaded by height, the sea by depth, and the lowlands are farmland with hedgerows. Woods are shaded clumps, and the grid stays on the sea.
+- **Hills and mountains** carry peak symbols from a region's zoom, lit from the north-west, so the ranges read as mountains.
+- **Site markers** stand on a lit gravel plate and cast a shadow. Their windows and construction cranes are now steel and pale blue, so the only warm light on a marker means strain.
 - **Towns as places:** blocks between streets, a square with a civic building, ring roads, and industrial sheds on a city's edge.
 - **Close in, sites are places:** each plant sits in a fenced yard of its kind (magazines, tank farms, spoil heaps and a pond, a quay, a runway, warehouses and sidings). Roads show asphalt and a centre line, and rail shows sleepers and two rails.
 - **Ice on the lanes:** in winter, with the Weather layer on, the northern sea lanes the ice slows carry pale floes along them.

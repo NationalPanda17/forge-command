@@ -304,6 +304,11 @@ const StaticGeo = memo(function StaticGeo({ uid, terrain, relief }: { uid: strin
           {geo.contours.map((d, i) => (
             <path key={i} d={d} className={i % 2 ? 'l1' : undefined} fill="none" stroke={i % 2 ? 'rgba(210, 220, 230, 0.08)' : 'rgba(220, 225, 235, 0.15)'} strokeWidth={i % 2 ? 0.6 : 0.85} style={nss} />
           ))}
+          {/* Peaks on the high ground (21.0), from a region's zoom: lit west faces, shaded east faces. */}
+          <g className="l1">
+            <path d={geo.peaks.shade} fill="rgba(10, 14, 19, 0.5)" />
+            <path d={geo.peaks.lit} fill="rgba(150, 160, 172, 0.3)" />
+          </g>
           {/* Woods as clumps (21.0): shadow to the south-east, the canopy, highlights to the north-west. */}
           <path className="l1" d={geo.trees.shade} fill="rgba(8, 19, 14, 0.6)" />
           <path d={geo.trees.canopy} fill="#25483A" />

@@ -503,6 +503,52 @@ function buildFields(): { tints: string[]; hedges: string } {
   return { tints: out, hedges };
 }
 
+// ---------- Peaks ----------
+
+/**
+ * Peak symbols (21.0 map art brief, section 2): on high ground, about every 7 km, the highest point of each cell gets
+ * a small mountain (above 0.5, its height by elevation) or a low broad hill (0.3 to 0.5), lit on the west face and shaded on the east (the light is from
+ * the north-west). They stand apart so the ranges read as mountains even without the hillshade.
+ */
+function buildPeaks(): { lit: string; shade: string } {
+  const rng = mulberry32(mix(5151));
+  // Symbols, not to scale: a mountain stands 3 to 5 km tall so it reads at a region's zoom.
+  const cell = 7;
+  let lit = '';
+  let shade = '';
+  for (let y = FRAME.y0; y < FRAME.y1; y += cell) {
+    for (let x = FRAME.x0; x < FRAME.x1; x += cell) {
+      // The highest of a few samples in the cell.
+      let bx = 0;
+      let by = 0;
+      let bh = -1;
+      for (let k = 0; k < 5; k++) {
+        const px = x + rng() * cell;
+        const py = y + rng() * cell;
+        const h = elev(px, py);
+        if (h > bh) [bx, by, bh] = [px, py, h];
+      }
+      if (bh < 0.3 || !onLand(bx, by) || !clearOf(bx, by, 8, 3)) continue;
+      // Hills (0.3 to 0.5) are low and broad, and only every other one; mountains rise with the ground.
+      const hill = bh < 0.5;
+      if (hill && rng() < 0.45) continue;
+      const tall = hill ? 1.8 + rng() * 0.6 : 3 + Math.min(1, (bh - 0.5) / 0.5) * 2 + rng() * 0.5;
+      const w = tall * (hill ? 1.6 : 0.8);
+      const mid = bx + w * (0.1 + rng() * 0.15);
+      const top = `${f1(bx)} ${f1(by - tall)}`;
+      if (hill) {
+        // A rounded mound: each face a curve from the top down to the foot.
+        lit += `M${top}Q${f1(bx - w * 0.55)} ${f1(by - tall)} ${f1(bx - w)} ${f1(by)}L${f1(mid)} ${f1(by)}Z`;
+        shade += `M${top}Q${f1(bx + w * 0.55)} ${f1(by - tall)} ${f1(bx + w)} ${f1(by)}L${f1(mid)} ${f1(by)}Z`;
+      } else {
+        lit += `M${top}L${f1(bx - w)} ${f1(by)}L${f1(mid)} ${f1(by)}Z`;
+        shade += `M${top}L${f1(mid)} ${f1(by)}L${f1(bx + w)} ${f1(by)}Z`;
+      }
+    }
+  }
+  return { lit, shade };
+}
+
 // ---------- Contours ----------
 
 export const CONTOUR_LEVELS = [0.2, 0.28, 0.36, 0.44, 0.52, 0.62, 0.72, 0.82, 0.92, 1.02];
@@ -560,6 +606,8 @@ export interface Geography {
   trees: { canopy: string; shade: string; light: string; count: number };
   fields: { tints: string[]; hedges: string };
   graticule: string;
+  /** Peak symbols on the high ground: the lit (west) faces and the shaded (east) faces, one path each. */
+  peaks: { lit: string; shade: string };
 }
 
 let geoCache: Geography | null = null;
@@ -577,6 +625,7 @@ export function geography(): Geography {
     trees: buildTrees(),
     fields: buildFields(),
     graticule: grat,
+    peaks: buildPeaks(),
   };
   return geoCache;
 }

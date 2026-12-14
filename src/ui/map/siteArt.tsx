@@ -14,7 +14,8 @@ const SHADE = '#66758a';
 const ROOF = '#7b889b';
 const DARK = '#2b3442';
 const BRONZE = '#b08448';
-const GLASS = '#f1c878';
+/** Window glass (21.0 map art brief): cool, so the only warm light on a marker is strain. */
+const GLASS = '#CFE3EE';
 const EARTH = '#8a7a63';
 const EARTH_DARK = '#5e5244';
 const TREE = '#56735d';
@@ -341,26 +342,30 @@ export function SiteArt({ kind, size, tone, owner, rim, still = false, damaged =
       {/* Trouble lights the ground under the site: red when it is down, amber when it is short. */}
       {tone === 'bad' && <ellipse cx={0} cy={6} rx={20} ry={13} fill="url(#fcm-glow-bad)" />}
       {tone === 'warn' && <ellipse cx={0} cy={6} rx={18} ry={11} fill="url(#fcm-glow-warn)" />}
-      <g fill="rgba(10, 16, 26, 0.78)" stroke={rim} strokeOpacity={0.55} strokeWidth={1.1}>
+      {/* The pad is a gravel plate lit from the top (21.0); the owner's rim and shape stay the owner code. */}
+      <g fill="url(#fcm-pad) rgba(21, 27, 34, 0.85)" stroke={rim} strokeOpacity={0.55} strokeWidth={1.1}>
         {pad}
       </g>
+      {/* The building's shadow on the plate, to the south-east (the light is from the north-west). */}
+      <ellipse cx={2} cy={10} rx={11} ry={3.6} fill="rgba(0, 0, 0, 0.45)" />
       <g opacity={tone === 'idle' ? 0.5 : tone === 'build' ? 0.42 : 1}>
         <Building kind={kind} smoke={working && SMOKY.has(kind)} />
       </g>
       {/* A site being built (21.0): scaffolding over the half-made building, and a tower crane beside it. */}
       {tone === 'build' && (
         <g fill="none" strokeLinecap="square">
-          <g stroke="#c9a467" strokeWidth={0.9} strokeOpacity={0.9}>
+          {/* Steel livery, with bronze counterweights (21.0): no amber on a marker but strain. */}
+          <g stroke="#9aa6b4" strokeWidth={0.9} strokeOpacity={0.9}>
             <path d="M-11 9V-5M-3 9V-5M5 9V-5M-11 -5H5M-11 2H5M-11 9L-3 2L5 9M-11 2L-3 -5L5 2" />
           </g>
-          <g stroke="#e8b440" strokeWidth={1.2}>
+          <g stroke="#D3DAE4" strokeWidth={1.2}>
             <path d="M10 11V-15" />
             <path d="M3 -14H20" />
             <path d="M10 -15L14 -19L20 -14" strokeWidth={0.8} />
             <path d="M17 -14V-7" strokeWidth={0.6} />
           </g>
-          <rect x={15.6} y={-7} width={2.8} height={2.2} fill="#e8b440" />
-          <rect x={1.8} y={-15.2} width={3} height={2.6} fill="#e8b440" />
+          <rect x={15.6} y={-7} width={2.8} height={2.2} fill="#B08448" />
+          <rect x={1.8} y={-15.2} width={3} height={2.6} fill="#B08448" />
         </g>
       )}
       {/* A struck site (21.0): a scorch mark, flames and black smoke, so damage reads apart from a site that is merely down. */}
@@ -397,6 +402,10 @@ export function SiteArt({ kind, size, tone, owner, rim, still = false, damaged =
 export function SiteArtDefs() {
   return (
     <>
+      <linearGradient id="fcm-pad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#2A323B" stopOpacity={0.92} />
+        <stop offset="100%" stopColor="#151B22" stopOpacity={0.92} />
+      </linearGradient>
       <radialGradient id="fcm-glow-bad">
         <stop offset="0%" style={{ stopColor: 'rgb(var(--ops-red))', stopOpacity: 0.75 }} />
         <stop offset="100%" style={{ stopColor: 'rgb(var(--ops-red))', stopOpacity: 0 }} />
