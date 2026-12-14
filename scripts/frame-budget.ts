@@ -90,9 +90,10 @@ async function main() {
     const rows: string[] = [];
     for (const rate of [1, 4]) {
       await send('Emulation.setCPUThrottlingRate', { rate });
-      for (const view of ['default', 'zoomed in']) {
-        if (view === 'zoomed in') {
-          for (let i = 0; i < 2; i++) await evaluate(`document.querySelector('[aria-label="Zoom in"]').click()`);
+      // Default, a region (two clicks in), and close in (three more), where the site yards and the track to scale show.
+      for (const view of ['default', 'zoomed in', 'close in']) {
+        if (view !== 'default') {
+          for (let i = 0; i < (view === 'zoomed in' ? 2 : 3); i++) await evaluate(`document.querySelector('[aria-label="Zoom in"]').click()`);
           await sleep(800);
         } else {
           await evaluate(`document.querySelector('[aria-label="Reset view"]').click()`);

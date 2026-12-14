@@ -4,7 +4,7 @@
 //
 //   URL=http://localhost:5175/ OUT=production/qa/map/before npx vite-node scripts/map-shots.ts
 //
-// Writes map-1-default.png, map-2-region.png and map-3-close.png to OUT (default production/qa/map).
+// Writes map-1-default.png, map-2-region.png, map-3-close.png and map-4-yards.png to OUT (default production/qa/map).
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -104,6 +104,9 @@ async function main() {
     await shot('map-2-region.png');
     await wheel(at.x, at.y, 4);
     await shot('map-3-close.png');
+    // Closer still, where the sites' yards show.
+    await wheel(at.x, at.y, 4);
+    await shot('map-4-yards.png');
   } finally {
     ws?.close();
     chrome.kill();

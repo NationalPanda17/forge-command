@@ -9,6 +9,7 @@ import { KIND_LABEL, SITE_KINDS } from './icons';
 import { FONT_BODY, FONT_HEAD, FONT_MONO, SITE_FONT, SITE_SUB_FONT, SITE_SUB_GAP, EXIT_FIRST_GAP, EXIT_LINE_GAP, cityDot, citySize, clashes, kindLine, layoutMap, markerAt, markerPx, resetTextWidths, smallTextBox, spreadMarkers, uiScale, type Box, type ExitGroup, type Layout, type Placed } from './layout';
 import { SiteArt, SiteArtDefs } from './siteArt';
 import { TownsLayer } from './towns';
+import { CompoundsLayer } from './compounds';
 
 // ---------- Public types ----------
 
@@ -170,6 +171,7 @@ const lodOf = (S: number) => (S < 1.6 ? 0 : S < 3 ? 1 : S < 6 ? 2 : 3);
 const LOD_CSS = `
 .fcm[data-lod="0"] .l1,.fcm[data-lod="0"] .l2,.fcm[data-lod="0"] .l3,.fcm[data-lod="1"] .l2,.fcm[data-lod="1"] .l3,.fcm[data-lod="2"] .l3{display:none}
 .fcm:not([data-lod="0"]) .l0only{display:none}
+.fcm[data-lod="3"] .lt3{display:none}
 @keyframes fcm-pulse{from{transform:scale(1);opacity:.9}to{transform:scale(2.4);opacity:0}}
 .fcm-pulse{transform-box:fill-box;transform-origin:center;animation:fcm-pulse 1.6s ease-out infinite}
 @keyframes fcm-crisis{0%,100%{opacity:.5}50%{opacity:1}}
@@ -470,8 +472,17 @@ export const RoutesLayer = memo(
             const u = use?.[g.key];
             return (
               <g key={`r-${g.key}`}>
-                <path d={g.d} stroke="rgba(6, 11, 20, 0.85)" strokeWidth={u !== undefined && u >= 0.6 ? 4.6 : 3.6} style={nss} />
-                <path d={g.d} stroke={busyColor(u, ROAD)} strokeWidth={u !== undefined && u >= 0.6 ? 2.4 : 1.7} style={nss} />
+                <g className="lt3">
+                  <path d={g.d} stroke="rgba(6, 11, 20, 0.85)" strokeWidth={u !== undefined && u >= 0.6 ? 4.6 : 3.6} style={nss} />
+                  <path d={g.d} stroke={busyColor(u, ROAD)} strokeWidth={u !== undefined && u >= 0.6 ? 2.4 : 1.7} style={nss} />
+                </g>
+                {/* Close in (21.0), the road to scale: kerbs in the road's colour (busy shows there), asphalt, a centre line. */}
+                <g className="l3">
+                  <path d={g.d} stroke="rgba(6, 11, 20, 0.85)" strokeWidth={0.62} />
+                  <path d={g.d} stroke={busyColor(u, ROAD)} strokeWidth={0.5} />
+                  <path d={g.d} stroke="#4b5059" strokeWidth={0.4} />
+                  <path d={g.d} stroke="rgba(232, 224, 204, 0.85)" strokeWidth={0.035} strokeDasharray="0.25 0.2" strokeLinecap="butt" />
+                </g>
               </g>
             );
           })}
@@ -482,10 +493,21 @@ export const RoutesLayer = memo(
             const busy = u !== undefined && u >= 0.6;
             return (
               <g key={`t-${g.key}`}>
-                <path d={g.d} stroke="rgba(6, 11, 20, 0.8)" strokeWidth={busy ? 4.5 : 3.6} style={nss} />
                 {busy && <path d={g.d} stroke={c} strokeOpacity={0.25} strokeWidth={7} style={nss} />}
-                <path d={g.d} stroke={c} strokeWidth={busy ? 1.8 : 1.3} style={nss} />
-                <path d={g.d} stroke={c} strokeWidth={5} strokeDasharray="1 5" strokeLinecap="butt" style={nss} />
+                <g className="lt3">
+                  <path d={g.d} stroke="rgba(6, 11, 20, 0.8)" strokeWidth={busy ? 4.5 : 3.6} style={nss} />
+                  <path d={g.d} stroke={c} strokeWidth={busy ? 1.8 : 1.3} style={nss} />
+                  <path d={g.d} stroke={c} strokeWidth={5} strokeDasharray="1 5" strokeLinecap="butt" style={nss} />
+                </g>
+                {/* Close in (21.0), the track to scale: a ballast bed, timber sleepers, and two rails (a wide stroke in the
+                    line's colour with a narrower dark one down its middle). */}
+                <g className="l3">
+                  <path d={g.d} stroke="rgba(6, 11, 20, 0.8)" strokeWidth={0.5} />
+                  <path d={g.d} stroke="#3c4148" strokeWidth={0.4} />
+                  <path d={g.d} stroke="#8a7d6c" strokeWidth={0.36} strokeDasharray="0.06 0.12" strokeLinecap="butt" />
+                  <path d={g.d} stroke={c} strokeWidth={0.2} />
+                  <path d={g.d} stroke="#3c4148" strokeWidth={0.13} />
+                </g>
               </g>
             );
           })}
@@ -1554,6 +1576,9 @@ export default function MapView(props: MapViewProps): JSX.Element {
   const badgeSig = SITES.map((s) => markers[s.id]?.badge ?? '').join('|');
   const hidden = useMemo(() => new Set(hiddenSig ? hiddenSig.split(',') : []), [hiddenSig]);
   const nameSig = SITES.map((s) => `${markers[s.id]?.name ?? ''}:${markers[s.id]?.kind ?? ''}`).join('|');
+  // What each site is now (a founded plot), for the yards drawn close in; changes only with nameSig.
+  const yardKinds = useMemo(() => Object.fromEntries(SITES.map((s) => [s.id, markers[s.id]?.kind])), [nameSig]);
+  const hiddenList = useMemo(() => (hiddenSig ? hiddenSig.split(',') : []), [hiddenSig]);
   // Labels are laid out for the settled zoom; markers are spaced at the live zoom every frame, so they never touch.
   const spread = useMemo(() => spreadMarkers(settledS, Object.fromEntries(SITES.map((s) => [s.id, markers[s.id]?.badge])), hidden), [settledS, badgeSig, hidden]);
   // While a pinch or wheel zoom is moving, the spacing is worked out for a zoom just below the live one (in steps of
@@ -1636,6 +1661,7 @@ export default function MapView(props: MapViewProps): JSX.Element {
               <RegionLayer uid={uid} show={layers.regions} crisis={crisisRegion} />
               {/* Towns as clusters of buildings (21.0), under the routes and the sites. */}
               <TownsLayer world={CITIES.map((c) => c.name).join('|')} night={layers.night} />
+              <CompoundsLayer kinds={yardKinds} hidden={hiddenList} />
               <RoutesLayer layers={layers} use={routeUse} sig={useSig} network={network} showPlans={showPlans} highlight={highlight} iced={layers.weather ? iced : undefined} />
             </g>
             {/* The full-window map (19.3) has no sheet: the world fades into fog at its edges and the fog runs to the screen's. */}
