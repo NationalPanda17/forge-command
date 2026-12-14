@@ -25,6 +25,7 @@ const LOOKS: Record<string, Look> = {
   'Owain Dell': { hair: 'parted', tone: '#2b2420', beard: true, tie: '#6b5a2a' },
   'Harriet Vance': { hair: 'bun', tone: '#6a4a30', glasses: true, tie: '#7a3e1c' },
   'Corwin Ashby': { hair: 'parted', tone: '#7d7466', tie: '#3d3d5a' },
+  'Imogen Hale': { hair: 'bun', tone: '#b8b2a8', glasses: true, tie: '#24324a' },
 };
 
 /** The plate behind each faction: hawks red, the treasury bench green, the regions blue, the industry caucus bronze. */
@@ -50,10 +51,11 @@ function lookFor(name: string): Look {
   return { hair: hairs[h % hairs.length], tone: ['#2b2420', '#5b4a3a', '#8c8273', '#a0602e'][(h >> 3) % 4], glasses: (h >> 5) % 3 === 0, tie: '#3d3d5a', uniform: /^(Gen|Col|Adm|Maj|Brig)\./.test(name) };
 }
 
-export default function Portrait({ name, faction, size = 34 }: { name: string; faction: FactionId; size?: number }) {
+/** `faction` sets the plate's colour; officials outside the Committee (the Auditor-General) sit on a plain slate one. */
+export default function Portrait({ name, faction, size = 34 }: { name: string; faction?: FactionId; size?: number }) {
   const look = lookFor(name);
   const skin = SKIN[hash(name + 's') % SKIN.length];
-  const [t0, t1] = FACTION_TINT[faction];
+  const [t0, t1] = faction ? FACTION_TINT[faction] : ['#3a4454', '#171c25'];
   const id = `pt-${hash(name).toString(36)}`;
   const jacket = look.uniform ? '#3d4632' : '#23262d';
   return (

@@ -17,6 +17,7 @@ import { rateWhy } from './explain';
 import { money, qty } from '../ui/format';
 import { controllerOf } from '../sim/hotseat';
 import { SiteArt } from '../ui/map/siteArt';
+import Portrait from './Portrait';
 
 const OWNER = { state: 'Yours', private: 'Private company', foreign: 'Foreign supplier' } as const;
 
@@ -101,6 +102,10 @@ export default function SitePanel({ state, siteId, act, onMaterial }: { state: S
         <p className="mt-1 text-ops-text">{def.blurb}</p>
         {state.cast?.managers[siteId] && (
           <p className="mt-1 text-ops-dim">
+            {/* The manager's face (21.0): the same portrait plates as the Committee's, on a plain plate. */}
+            <span className="float-left mr-2 mt-0.5">
+              <Portrait name={state.cast.managers[siteId].name} size={26} />
+            </span>
             Run by <span className="text-white">{state.cast.managers[siteId].name}</span>,{' '}
             <span className="text-ops-cyan">{TRAITS[state.cast.managers[siteId].trait].name.toLowerCase()}</span>, level {state.cast.managers[siteId].level} · loyalty {Math.round(state.cast.managers[siteId].loyalty)}. {TRAITS[state.cast.managers[siteId].trait].blurb}
           </p>
