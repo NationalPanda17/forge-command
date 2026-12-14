@@ -25,12 +25,38 @@ export function mixer(): { ctx: AudioContext; music: GainNode; sfx: GainNode } |
       sfxBus = ctx.createGain();
       musicBus.connect(master);
       sfxBus.connect(master);
+      // A room (21.0): the effects also send, quietly, into a generated reverb, so struck bronze rings in a hall
+      // rather than in a vacuum. The impulse is decaying noise made here, with no recording; Math.random is fine
+      // because it is sound, never the game.
+      const room = ctx.createConvolver();
+      room.buffer = hallImpulse(ctx, 1.8, 2.6);
+      const send = ctx.createGain();
+      send.gain.value = 0.16;
+      sfxBus.connect(send).connect(room).connect(master);
       master.connect(comp).connect(ctx.destination);
     }
     return { ctx, music: musicBus!, sfx: sfxBus! };
   } catch {
     return null;
   }
+}
+
+/** A stereo impulse of decaying noise: `seconds` long, falling off with the power `decay`, darker as it fades. */
+function hallImpulse(a: AudioContext, seconds: number, decay: number): AudioBuffer {
+  const len = Math.floor(a.sampleRate * seconds);
+  const buf = a.createBuffer(2, len, a.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const d = buf.getChannelData(c);
+    let low = 0;
+    for (let i = 0; i < len; i++) {
+      const t = i / len;
+      // A one-pole low-pass that closes as the tail goes on: early reflections bright, the tail dark.
+      const k = 0.55 + 0.4 * t;
+      low = low * k + (Math.random() * 2 - 1) * (1 - k);
+      d[i] = low * Math.pow(1 - t, decay) * 2.2;
+    }
+  }
+  return buf;
 }
 
 /** Master volume, 0..1. */
