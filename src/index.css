@@ -734,3 +734,9 @@ html.rm .fc-coach { animation: none; box-shadow: 0 0 0 2px rgb(var(--ops-amber))
 
 /* A big moment in the status bar (20.5): bronze text with a soft glow, so a peak reads apart from routine news. */
 .fc-moment { color: #f0c47e; text-shadow: 0 0 12px rgb(var(--fc-bronze) / 0.55); }
+
+/* The term's grade is struck like a medal (21.0): it lands from above and settles. */
+@keyframes fc-strike { 0% { transform: scale(1.35) rotate(-8deg); opacity: 0; } 60% { transform: scale(0.96) rotate(1deg); opacity: 1; } 100% { transform: none; } }
+.fc-seal { animation: fc-strike 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) 0.15s both; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.6)); }
+@media (prefers-reduced-motion: reduce) { .fc-seal { animation: none; } }
+html.rm .fc-seal { animation: none; }
