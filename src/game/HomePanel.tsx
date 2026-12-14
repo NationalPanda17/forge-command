@@ -93,9 +93,9 @@ export default function HomePanel({
   const ready = readiness(state);
   const last = state.history.at(-1);
   const kpis = [
-    { label: 'Readiness', value: pct(ready), tone: textToneFor(ready), series: h.map((x) => x.readiness), delta: last ? signed(Math.round((ready - last.readiness) * 100), (x) => `${x} pts`) : null, d: last ? ready - last.readiness : 0, color: COLORS.cyan },
-    { label: 'Treasury', value: money(state.treasury), tone: state.treasury < 0 ? 'text-ops-red' : 'text-white', series: h.map((x) => x.treasury), delta: last ? signed(state.treasury - last.treasury, money) : null, d: last ? state.treasury - last.treasury : 0, color: COLORS.amber },
-    { label: 'Confidence', value: String(Math.round(state.confidence)), tone: textToneFor(state.confidence / 70), series: h.map((x) => x.confidence), delta: last ? signed(Math.round(state.confidence - last.confidence), String) : null, d: last ? state.confidence - last.confidence : 0, color: COLORS.green },
+    { label: 'Readiness', value: pct(ready), tone: textToneFor(ready), series: h.map((x) => x.readiness), delta: last ? signed(Math.round((ready - last.readiness) * 100), (x) => `${x} pts`) : null, d: last ? Math.round((ready - last.readiness) * 100) : 0, color: COLORS.cyan },
+    { label: 'Treasury', value: money(state.treasury), tone: state.treasury < 0 ? 'text-ops-red' : 'text-white', series: h.map((x) => x.treasury), delta: last ? signed(state.treasury - last.treasury, money) : null, d: last ? Math.round(state.treasury - last.treasury) : 0, color: COLORS.amber },
+    { label: 'Confidence', value: String(Math.round(state.confidence)), tone: textToneFor(state.confidence / 70), series: h.map((x) => x.confidence), delta: last ? signed(Math.round(state.confidence - last.confidence), String) : null, d: last ? Math.round(state.confidence - last.confidence) : 0, color: COLORS.green },
   ];
   const lines = (FINISHED as LineId[])
     .filter((l) => state.lines[l].unlocked && reserveTarget(state, l) > 0)
@@ -172,20 +172,20 @@ export default function HomePanel({
           <div className="space-y-1">
             <p className="flex flex-wrap gap-x-4 gap-y-0.5">
               <span>
-                Treasury <span className={deltaTone(ch.treasury)}>{signed(Math.round(ch.treasury), money)}</span>
+                Treasury <span className={deltaTone(Math.round(ch.treasury))}>{signed(Math.round(ch.treasury), money)}</span>
               </span>
               <span>
-                Readiness <span className={deltaTone(ch.readiness)}>{signed(Math.round(ch.readiness * 100), (x) => `${x} pts`)}</span>
+                Readiness <span className={deltaTone(Math.round(ch.readiness * 100))}>{signed(Math.round(ch.readiness * 100), (x) => `${x} pts`)}</span>
               </span>
               <span>
-                Confidence <span className={deltaTone(ch.confidence)}>{signed(Math.round(ch.confidence), String)}</span>
+                Confidence <span className={deltaTone(Math.round(ch.confidence))}>{signed(Math.round(ch.confidence), String)}</span>
               </span>
             </p>
             {ch.rounds.length > 0 && (
               <p className="flex flex-wrap gap-x-4 gap-y-0.5">
                 {ch.rounds.map((r) => (
                   <span key={r.line}>
-                    {MATERIALS[r.line].name} <span className={deltaTone(r.change)}>{signed(Math.round(r.change * 100), (x) => `${x}%`)}</span>
+                    {MATERIALS[r.line].name} <span className={deltaTone(Math.round(r.change * 100))}>{signed(Math.round(r.change * 100), (x) => `${x}%`)}</span>
                   </span>
                 ))}
               </p>
