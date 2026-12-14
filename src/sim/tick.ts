@@ -692,55 +692,55 @@ function closeMonth(s: SimState, fightTotals: { leakSeverity: number; landShort:
   s.month.readiness = Math.round(ready * 100) / 100;
   const before = s.confidence;
   expireDecisions(s, feed);
-  probe('expireDecisions', s);
+  probe('expireDecisions', s, { ready, before });
   closeStaleHearing(s, feed);
-  probe('closeStaleHearing', s);
+  probe('closeStaleHearing', s, { ready, before });
   strategyMonth(s, feed, { readiness: ready, excessLeaks: Math.max(0, fightTotals.leakSeverity - 2.5), burned: s.policy.demilMethod === 'burn' ? s.month.demilled : 0 });
-  probe('strategyMonth', s);
+  probe('strategyMonth', s, { ready, before });
   economyMonth(s, feed);
-  probe('economyMonth', s);
+  probe('economyMonth', s, { ready, before });
   livingMonth(s, feed);
-  probe('livingMonth', s);
+  probe('livingMonth', s, { ready, before });
   peopleMonth(s, feed);
-  probe('peopleMonth', s);
+  probe('peopleMonth', s, { ready, before });
   programmeMonth(s, feed);
-  probe('programmeMonth', s);
+  probe('programmeMonth', s, { ready, before });
   policyMonth(s);
-  probe('policyMonth', s);
+  probe('policyMonth', s, { ready, before });
   securityMonth(s, feed);
-  probe('securityMonth', s);
+  probe('securityMonth', s, { ready, before });
   townsMonth(s, feed);
-  probe('townsMonth', s);
+  probe('townsMonth', s, { ready, before });
   testingMonth(s, feed);
-  probe('testingMonth', s);
+  probe('testingMonth', s, { ready, before });
   diplomacyMonth(s, feed);
-  probe('diplomacyMonth', s);
+  probe('diplomacyMonth', s, { ready, before });
   cyberMonth(s, feed);
-  probe('cyberMonth', s);
+  probe('cyberMonth', s, { ready, before });
   unionsMonth(s);
-  probe('unionsMonth', s);
+  probe('unionsMonth', s, { ready, before });
   promisesMonth(s, feed);
-  probe('promisesMonth', s);
+  probe('promisesMonth', s, { ready, before });
   energyMonth(s, feed);
-  probe('energyMonth', s);
+  probe('energyMonth', s, { ready, before });
   oversightMonth(s, feed);
-  probe('oversightMonth', s);
+  probe('oversightMonth', s, { ready, before });
   communitiesMonth(s, feed);
-  probe('communitiesMonth', s);
+  probe('communitiesMonth', s, { ready, before });
   engineersMonth(s, feed);
-  probe('engineersMonth', s);
+  probe('engineersMonth', s, { ready, before });
   doctrineMonth(s);
-  probe('doctrineMonth', s);
+  probe('doctrineMonth', s, { ready, before });
   castMonth(s, feed);
-  probe('castMonth', s);
+  probe('castMonth', s, { ready, before });
   intelMonth(s);
-  probe('intelMonth', s);
+  probe('intelMonth', s, { ready, before });
   rivalMonth(s);
-  probe('rivalMonth', s);
+  probe('rivalMonth', s, { ready, before });
   scenarioMonth(s, feed);
-  probe('scenarioMonth', s);
+  probe('scenarioMonth', s, { ready, before });
   askMonth(s, feed);
-  probe('askMonth', s);
+  probe('askMonth', s, { ready, before });
   // The fiscal year ends in a hearing before the Committee.
   // No hearing in the term's last month: the Committee will judge you at the end instead.
   // An endless sandbox has no last month, so it never skips a hearing (its nominal end date is only a placeholder).
@@ -792,6 +792,7 @@ function closeMonth(s: SimState, fightTotals: { leakSeverity: number; landShort:
     s.outcome = 'dismissed';
     feed(s, 'bad', 'The Defence Committee has lost confidence in you. You are dismissed.', undefined, true);
   }
+  probe('closeTail', s, { ready, before });
 }
 
 /**
@@ -820,12 +821,13 @@ export function compactHistory(h: MonthReport[]): void {
  * Test-only: called after each part of the day with its name and the state, so the Unreal port can check its systems
  * one at a time (forge-command-unreal Tools/export-states.ts). Unset in the game; it never changes the state.
  */
-let stepProbe: ((phase: string, s: SimState) => void) | null = null;
+let stepProbe: ((phase: string, s: SimState, locals?: Record<string, number>) => void) | null = null;
 export const setStepProbe = (p: typeof stepProbe) => {
   stepProbe = p;
 };
-const probe = (phase: string, s: SimState) => {
-  if (stepProbe) stepProbe(phase, s);
+/** `locals`: values a part works from that live outside the state (the month's readiness, confidence before the close). */
+const probe = (phase: string, s: SimState, locals?: Record<string, number>) => {
+  if (stepProbe) stepProbe(phase, s, locals);
 };
 
 function stepDay(s: SimState): void {
