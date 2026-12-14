@@ -9,6 +9,7 @@ import { Icon } from '../ui/icons';
 import { decisionIcon } from '../ui/kinds';
 import { money, textToneFor } from '../ui/format';
 import { dateLabel } from './useSim';
+import Portrait from './Portrait';
 import { tr } from '../sim/worldgen';
 
 export function Decisions({ state, act }: { state: SimState; act: (a: SimAction) => void }) {
@@ -118,30 +119,36 @@ export default function StrategyPanel({ state, act }: { state: SimState; act: (a
             const p = st.staff[role];
             const cands = st.candidates.filter((c) => c.role === role);
             return (
-              <li key={role}>
-                <div className="flex justify-between gap-2">
-                  <span className="text-ops-dim">{STAFF_ROLES[role].title}</span>
-                  {p ? (
-                    <span>
-                      <span className="text-white">{p.name}</span> <span className="text-ops-green">· {STAFF_ROLES[role].effect(p.skill)}</span>{' '}
-                      <button
-                        type="button"
-                        className="text-ops-red hover:underline disabled:opacity-50"
-                        disabled={!!validate(state, { type: 'fireStaff', role })}
-                        title={validate(state, { type: 'fireStaff', role }) ?? `Severance: three months' salary, ${money(p.salary * 3)}`}
-                        onClick={() => act({ type: 'fireStaff', role })}
-                      >
-                        let go · {money(p.salary * 3)}
-                      </button>
+              <li key={role} className="rounded border border-ops-line/60 p-2">
+                {/* One card per role (21.0): the role, the person in it with their face and what they bring, and a clear
+                    way to let them go; candidates below. */}
+                <div className="label mb-1">{STAFF_ROLES[role].title}</div>
+                {p ? (
+                  <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
+                    <Portrait name={p.name} size={28} />
+                    <span className="min-w-0">
+                      <span className="block text-white">{p.name} <span className="text-ops-dim">· skill {p.skill}</span></span>
+                      <span className="block text-[10px] text-ops-green">{STAFF_ROLES[role].effect(p.skill)}</span>
                     </span>
-                  ) : (
-                    <span className="text-ops-amber">vacant</span>
-                  )}
-                </div>
+                    <Btn
+                      kind="danger"
+                      why={validate(state, { type: 'fireStaff', role })}
+                      title={`Severance: three months' salary, ${money(p.salary * 3)}`}
+                      onClick={() => act({ type: 'fireStaff', role })}
+                    >
+                      Let go · {money(p.salary * 3)}
+                    </Btn>
+                  </div>
+                ) : (
+                  <div className="text-ops-amber">Vacant: hire one of the candidates below.</div>
+                )}
                 {cands.map((c) => (
-                  <div key={c.id} className="flex flex-wrap items-center justify-between gap-1 pl-3 text-[10px]">
-                    <span>
-                      {c.name} · skill {c.skill} · {money(c.salary)}/mo
+                  <div key={c.id} className="mt-1.5 flex flex-wrap items-center justify-between gap-1 border-t border-ops-line/40 pt-1.5 text-[10px]">
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <Portrait name={c.name} size={20} />
+                      <span>
+                        {c.name} · skill {c.skill} · {money(c.salary)}/mo
+                      </span>
                     </span>
                     <Btn
                       why={validate(state, {
