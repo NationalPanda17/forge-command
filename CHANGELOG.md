@@ -23,11 +23,17 @@
 - **Vehicles look like what they are:** trains with wagons, lorries, cargo ships and transport aircraft. They grow
   when you zoom in.
 - **The map key** shows the buildings and the new status lights.
+- **The advisor's steps are pinned on the map.** Its first three steps that concern a site show as amber numbered
+  pins, and the Home cards carry the same numbers.
+- **The advisor answers the Committee's ask.** The round the Committee asked you to raise stays on the advisor's list
+  until it reaches the asked level, and the card says what was asked.
+- **Town windows light up** when the Night layer is on.
 - **Sound:**
   - An original four-note signature plays at big moments and at the end of a term. It turns minor if you are
     dismissed.
   - Giving an order stamps, and a refused order knocks.
   - Struck notes vary slightly, so they never repeat exactly.
+  - Effects ring in a generated room, a short reverb made at start-up.
 - **Clearer panels:**
   - Home shows each number's trend and monthly change; the header keeps the numbers themselves.
   - The Board tab is now **Decisions**, and Courier is now **Newspaper**. The command palette still finds the old
@@ -35,6 +41,8 @@
   - Panel reading text is half a step larger.
 - **Fixed:**
   - A monthly change that rounds to zero no longer shows a red down arrow.
+  - Days of a part in stock show one number on every screen (the Site tab ignored scrap and showed 0d where the plant
+    floor showed 1d).
   - The map's scale and north arrow no longer cover sites in the corners (the Skerry Isles, or an off-map supplier at
     1100px). The plate takes the first clear spot, or steps aside.
 - **Faster map:** vehicles move without redrawing the map, and at most 160 are drawn at once. `scripts/frame-budget.ts`
