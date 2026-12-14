@@ -10,6 +10,7 @@ import { decisionIcon } from '../ui/kinds';
 import { money, textToneFor } from '../ui/format';
 import { dateLabel } from './useSim';
 import Portrait from './Portrait';
+import { MEMBERS } from '../sim/hearings';
 import { tr } from '../sim/worldgen';
 
 export function Decisions({ state, act }: { state: SimState; act: (a: SimAction) => void }) {
@@ -172,8 +173,18 @@ export default function StrategyPanel({ state, act }: { state: SimState; act: (a
         <div className="label mb-1">The Defence Committee</div>
         {FACTION_IDS.map((id) => (
           <div key={id} className="mb-1">
-            <div className="flex justify-between">
-              <span>{FACTIONS[id].name}</span>
+            <div className="flex items-center justify-between">
+              <span className="flex min-w-0 items-center gap-1.5">
+                {/* The faction's members (21.0), the faces that question you at the hearing. */}
+                <span className="flex -space-x-1">
+                  {MEMBERS[id].map((m) => (
+                    <span key={m} title={m}>
+                      <Portrait name={m} faction={id} size={18} />
+                    </span>
+                  ))}
+                </span>
+                {FACTIONS[id].name}
+              </span>
               <span className={textToneFor(st.factions[id] / 70)}>{Math.round(st.factions[id])}</span>
             </div>
             <Bar ratio={st.factions[id] / 100} />
