@@ -791,42 +791,79 @@ export function compactHistory(h: MonthReport[]): void {
   }
 }
 
+/**
+ * Test-only: called after each part of the day with its name and the state, so the Unreal port can check its systems
+ * one at a time (forge-command-unreal Tools/export-states.ts). Unset in the game; it never changes the state.
+ */
+let stepProbe: ((phase: string, s: SimState) => void) | null = null;
+export const setStepProbe = (p: typeof stepProbe) => {
+  stepProbe = p;
+};
+const probe = (phase: string, s: SimState) => {
+  if (stepProbe) stepProbe(phase, s);
+};
+
 function stepDay(s: SimState): void {
   s.day++;
   s.routeLoad = {};
+  probe('start', s);
   world(s);
+  probe('world', s);
   strategyDay(s, feed);
+  probe('strategyDay', s);
   livingDay(s, feed);
+  probe('livingDay', s);
   buildDay(s, feed);
+  probe('buildDay', s);
   rivalDay(s, feed);
+  probe('rivalDay', s);
   industryDay(s, feed);
+  probe('industryDay', s);
   scenarioDay(s, feed);
+  probe('scenarioDay', s);
   askDay(s, feed);
+  probe('askDay', s);
   cyberDay(s, feed);
+  probe('cyberDay', s);
   energyDay(s, feed);
+  probe('energyDay', s);
   intelDay(s, feed);
+  probe('intelDay', s);
   doctrineDay(s, feed);
+  probe('doctrineDay', s);
   townsDay(s, feed);
+  probe('townsDay', s);
   testingDay(s, feed);
+  probe('testingDay', s);
   peopleDay(s, feed, eventScale(s));
+  probe('peopleDay', s);
   produce(s);
+  probe('produce', s);
   logistics(s);
+  probe('logistics', s);
   const f = fight(s);
   // The month's fighting is kept in the month itself, so it survives actions, saves and repeated steps.
   s.month.fightLeak = (s.month.fightLeak ?? 0) + f.leakSeverity;
   s.month.fightLand = (s.month.fightLand ?? 0) + f.landShort;
+  probe('fight', s);
   lifecycle(s);
+  probe('lifecycle', s);
   payDaily(s);
+  probe('payDaily', s);
   if (s.day % DAYS_PER_MONTH === 0) closeMonth(s, { leakSeverity: s.month.fightLeak ?? 0, landShort: s.month.fightLand ?? 0 });
+  probe('closeMonth', s);
   // A dismissed director gets no new chapter: its briefing would open over the term report with nothing to answer.
   if (!s.over) storyDay(s, feed);
+  probe('story', s);
   // The chief of staff's round, for any areas handed over.
   automationDay(s);
+  probe('automationDay', s);
   if (!s.over && !s.settings.endless && s.day >= s.days) {
     s.over = true;
     s.outcome = 'complete';
     feed(s, 'info', 'Your term as Director is over.', undefined, true);
   }
+  probe('end', s);
 }
 
 /** Something the player must deal with before time moves on: a budget hearing, a hot-seat handover or a story briefing. */
