@@ -325,7 +325,7 @@ export type SiteTone = 'ok' | 'warn' | 'bad' | 'idle' | 'build';
  * A site drawn as a building of its kind, on a pad that shows its owner (a square plate for yours, a round one for a
  * private firm, a diamond for a foreign one), with a light for strain. `size` is the marker's footprint in pixels.
  */
-export function SiteArt({ kind, size, tone, owner, rim, still = false }: { kind: SiteKind; size: number; tone?: SiteTone; owner: 'state' | 'private' | 'foreign'; rim: string; /** No smoke (the map key). */ still?: boolean }) {
+export function SiteArt({ kind, size, tone, owner, rim, still = false, damaged = false }: { kind: SiteKind; size: number; tone?: SiteTone; owner: 'state' | 'private' | 'foreign'; rim: string; /** No smoke (the map key). */ still?: boolean; /** Struck: scorched, burning and smoking black. */ damaged?: boolean }) {
   const s = size / 32;
   const working = !still && tone !== 'bad' && tone !== 'idle' && tone !== 'build';
   const pad =
@@ -361,6 +361,26 @@ export function SiteArt({ kind, size, tone, owner, rim, still = false }: { kind:
           </g>
           <rect x={15.6} y={-7} width={2.8} height={2.2} fill="#e8b440" />
           <rect x={1.8} y={-15.2} width={3} height={2.6} fill="#e8b440" />
+        </g>
+      )}
+      {/* A struck site (21.0): a scorch mark, flames and black smoke, so damage reads apart from a site that is merely down. */}
+      {damaged && (
+        <g>
+          <ellipse cx={-2} cy={8} rx={12} ry={5} fill="rgba(12, 8, 6, 0.6)" />
+          <g fill="#ff8a2a">
+            <path className="fcm-flame" d="M-6 6Q-8 0 -5 -4Q-4 0 -2 -1Q-2 3 -3 6Z" />
+            <path className="fcm-flame" d="M2 6Q0 1 3 -3Q4 1 6 2Q6 5 5 6Z" style={{ animationDelay: '0.35s' }} />
+          </g>
+          <g fill="#ffd36a">
+            <path className="fcm-flame" d="M-5 6Q-6 2 -4.5 0Q-3.5 3 -3.5 6Z" />
+            <path className="fcm-flame" d="M3 6Q2.4 3 3.6 1Q4.6 4 4.4 6Z" style={{ animationDelay: '0.35s' }} />
+          </g>
+          {!still && (
+            <g className="fcm-puffs" fill="rgba(24, 22, 22, 0.75)">
+              <circle className="fcm-puff" cx={-4} cy={-8} r={3} />
+              <circle className="fcm-puff fcm-puff2" cx={3} cy={-7} r={2.6} />
+            </g>
+          )}
         </g>
       )}
       {(tone === 'warn' || tone === 'bad') && (

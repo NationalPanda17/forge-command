@@ -14,6 +14,8 @@ import { TownsLayer } from './towns';
 
 export interface MapMarker {
   tone?: 'ok' | 'warn' | 'bad' | 'idle' | 'build';
+  /** The site was struck and is burning. */
+  damaged?: boolean;
   badge?: string;
   pulse?: boolean;
   /** Not drawn at all. */
@@ -659,7 +661,7 @@ const SitesLayer = memo(function SitesLayer({ S, markers, selected, focused, hov
             )}
             {focused === s.id && !sel && <circle r={h + 5} fill="none" stroke={ops('text')} strokeWidth={1.5} strokeDasharray="3 2" />}
             {/* The site as a building of its kind (21.0), lit only by strain: see siteArt.tsx. */}
-            <SiteArt kind={kind} size={m * 1.12} tone={mk?.tone} owner={s.owner} rim={OWNER_COLOR[s.owner]} />
+            <SiteArt kind={kind} size={m * 1.12} tone={mk?.tone} owner={s.owner} rim={OWNER_COLOR[s.owner]} damaged={mk?.damaged} />
             {mk?.badge && (
               <g transform={`translate(${h - 2} ${-h - 3})`}>
                 <rect x={0} y={-6.5} width={8 + mk.badge.length * 5.6} height={13} rx={isPin(mk.badge) ? 2 : 6.5} fill={isPin(mk.badge) ? ops('amber') : col} stroke="rgba(6, 11, 20, 0.9)" strokeWidth={1.2} />
@@ -1820,11 +1822,12 @@ export function MapLegend({ className = 'panel p-3' }: { className?: string }) {
               ['bad', 'Down: red glow'],
               ['idle', 'Idle: faded'],
               ['build', 'Being built: scaffolding and a crane'],
+              ['damaged', 'Struck: fire and black smoke'],
             ] as const
           ).map(([t, l]) => (
             <div key={t} className="flex items-center gap-2 text-ops-text">
               <svg width={26} height={22} viewBox="-20 -18 40 34" aria-hidden="true" className="shrink-0">
-                <SiteArt kind="components" size={32} tone={t} owner="state" rim={OWNER_COLOR.state} still />
+                <SiteArt kind="components" size={32} tone={t === 'damaged' ? 'bad' : t} owner="state" rim={OWNER_COLOR.state} still damaged={t === 'damaged'} />
               </svg>
               {l}
             </div>

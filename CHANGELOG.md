@@ -28,6 +28,7 @@
 - **The advisor answers the Committee's ask.** The round the Committee asked you to raise stays on the advisor's list
   until it reaches the asked level, and the card says what was asked.
 - **Town windows light up** when the Night layer is on.
+- **Struck sites burn:** a damaged site shows a scorch mark, flames and black smoke, apart from a site that is only down.
 - **Construction sites:** a plant being built stands under scaffolding with a tower crane, instead of looking idle.
 - **Big moments look the part:**
   - The Newspaper is a printed page: cream newsprint, a serif masthead, column rules and a drop cap.
@@ -52,6 +53,7 @@
     floor showed 1d).
   - The map's scale and north arrow no longer cover sites in the corners (the Skerry Isles, or an off-map supplier at
     1100px). The plate takes the first clear spot, or steps aside.
+  - The Staff tab's four stance buttons no longer run past the panel's edge at 1100px.
 - **Faster map:** vehicles move without redrawing the map, and at most 160 are drawn at once. `scripts/frame-budget.ts`
   measures frame times at 8x.
 
