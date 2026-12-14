@@ -704,8 +704,8 @@ html.rm .fc-coach { animation: none; box-shadow: 0 0 0 2px rgb(var(--ops-amber))
 /* One step up the type scale inside the side panel: the smallest text was 10px. */
 #panels .text-\[9\.5px\],
 #panels .text-\[10px\] { font-size: 11px; }
-#panels .text-\[11px\] { font-size: 12px; }
-#panels .text-\[12px\] { font-size: 12.5px; }
+#panels .text-\[11px\] { font-size: 12.5px; line-height: 1.45; }
+#panels .text-\[12px\] { font-size: 13px; }
 
 /* A section heading inside a tab: bronze, with a rule that runs to the edge, and room above it. */
 #panels h3.label {

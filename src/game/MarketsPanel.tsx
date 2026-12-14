@@ -187,7 +187,7 @@ export default function MarketsPanel({ state, act, onSite }: { state: SimState; 
             ))}
           </ul>
         ) : (
-          <p className="text-ops-dim">None. Foreign customers ask from time to time; offers arrive as decisions on the Board.</p>
+          <p className="text-ops-dim">None. Foreign customers ask from time to time; offers arrive under Decisions.</p>
         )}
       </section>
 

@@ -311,7 +311,7 @@ export function MoneyPanel({ state, act }: { state: SimState; act: (a: SimAction
             </tr>
           </tbody>
         </table>
-        {flagged.length > 0 && <p className="text-ops-red">Overbilling found at {flagged.map((c) => SITE_BY_ID[c.site].name).join(', ')}: a decision is waiting on the Board.</p>}
+        {flagged.length > 0 && <p className="text-ops-red">Overbilling found at {flagged.map((c) => SITE_BY_ID[c.site].name).join(', ')}: a decision is waiting under Decisions.</p>}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-[10px] text-ops-dim">
             {state.oversight.team ? `Your internal audit team costs ${money(teamUpkeep(state))} a month and checks every contract.` : 'An internal audit team finds overbilling within months and softens the Auditor-General’s findings.'}

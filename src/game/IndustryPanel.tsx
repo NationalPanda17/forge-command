@@ -53,7 +53,7 @@ export default function IndustryPanel({ state, act, onSite, onHighlight }: { sta
                   site.status === 'building' ? (
                     <div className="mt-1">
                       <div className="flex justify-between text-ops-amber">
-                        <span>{permitHeld(state, def.id) ? 'On hold: the town objects (Board)' : 'Under construction'}</span>
+                        <span>{permitHeld(state, def.id) ? 'On hold: the town objects (Decisions)' : 'Under construction'}</span>
                         <span>{site.repairDays} days left</span>
                       </div>
                       <Bar ratio={1 - site.repairDays / 360} tone="bg-ops-amber" />

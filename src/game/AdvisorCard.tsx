@@ -65,7 +65,7 @@ export default function AdvisorCard({
             kind="primary"
             why={safe.length ? null : 'Nothing to take just now.'}
             onClick={() => safeAdvice(state).forEach((a) => act(a))}
-            title={`What your chief of staff would do now: answer the Board and any hearing, staff and supply the plants, start research and set the lines, keeping the treasury above ${money(Math.max(state.automation?.reserve ?? 0, SAFE_RESERVE))} (${safe.length} step${safe.length === 1 ? '' : 's'})`}
+            title={`What your chief of staff would do now: answer the decisions waiting and any hearing, staff and supply the plants, start research and set the lines, keeping the treasury above ${money(Math.max(state.automation?.reserve ?? 0, SAFE_RESERVE))} (${safe.length} step${safe.length === 1 ? '' : 's'})`}
           >
             Take the safe advice
           </Btn>

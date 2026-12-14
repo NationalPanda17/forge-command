@@ -28,7 +28,7 @@ export default function TownsPanel({ state, act, onSite }: { state: SimState; ac
       )}
       {state.communities.permits.length > 0 && (
         <p className="text-ops-amber">
-          Waiting on a permit: {state.communities.permits.map((p) => `${p.kind === 'plant' ? SITE_BY_ID[p.target]?.name ?? 'a plant' : 'a rail link'} (${CITIES[p.town].name})`).join(', ')}. The decision is on the Board.
+          Waiting on a permit: {state.communities.permits.map((p) => `${p.kind === 'plant' ? SITE_BY_ID[p.target]?.name ?? 'a plant' : 'a rail link'} (${CITIES[p.town].name})`).join(', ')}. The decision is waiting under Decisions.
         </p>
       )}
       <section>

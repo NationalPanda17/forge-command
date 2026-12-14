@@ -1015,6 +1015,27 @@ const Furniture = memo(function Furniture({ view, size, boxes, quiet }: { view: 
   // A short bar: on a phone a long one covers a corner of the country.
   const km = niceKm(60 / S);
   const bar = km * S;
+  // The plate under the scale and north arrow (21.0) never sits on a site: off-map suppliers are drawn on the sheet's
+  // edge, which in the full-window map can pass under the bottom-left corner. It tries spots along the bottom edge,
+  // left to right, and keeps the first that is clear; the corner when none is.
+  const plateW = Math.max(bar + 52, 120) + 22;
+  const plate = (() => {
+    const base = size.h - B - 52;
+    // Fixed spots, in order: the bottom-left corner and a little up that edge, the bottom-right corner (clear of the zoom
+    // readout), then the top right under the zoom buttons. Never wandering across the map as it pans. When every spot
+    // is taken, the plate steps out of the way altogether (the scale is a reference, the sites are play).
+    const right = size.w - RR - plateW - 84;
+    const spots: [number, number][] = [];
+    for (let dy = 0; dy <= 120; dy += 24) spots.push([L, base - dy]);
+    for (let dy = 0; dy <= 72; dy += 24) spots.push([right, base - dy]);
+    for (let dy = 0; dy <= 48; dy += 24) spots.push([size.w - RR - plateW - 50, T + 116 + dy]);
+    for (const [x, y] of spots) {
+      if (!clashes({ x0: x + 6, y0: y, x1: x + 6 + plateW, y1: y + 46 }, boxes, tx, ty)) return { x, y: base - y, hide: false };
+    }
+    return { x: L, y: 0, hide: true };
+  })();
+  const plateX = plate.x;
+  const lift = plate.y;
   return (
     <g pointerEvents="none" fontFamily={FONT_MONO}>
       {ticks.map((t, i) =>
@@ -1035,9 +1056,9 @@ const Furniture = memo(function Furniture({ view, size, boxes, quiet }: { view: 
         ),
       )}
       {/* Scale and north arrow sit on a plate, so nothing on the map runs underneath their text. */}
-      <g data-hud="">
-      <rect x={L + 6} y={size.h - B - 52} width={Math.max(bar + 52, 120) + 22} height={46} rx={2} fill={ops('panel', 0.94)} stroke={ops('line', 0.9)} />
-      <g transform={`translate(${L + 16} ${size.h - B - 22})`}>
+      <g data-hud="" display={plate.hide ? 'none' : undefined}>
+      <rect x={plateX + 6} y={size.h - B - 52 - lift} width={plateW} height={46} rx={2} fill={ops('panel', 0.94)} stroke={ops('line', 0.9)} />
+      <g transform={`translate(${plateX + 16} ${size.h - B - 22 - lift})`}>
         {[0, 1, 2, 3].map((i) => (
           <rect key={i} x={(bar / 4) * i} y={0} width={bar / 4} height={4} fill={i % 2 ? 'rgba(6, 11, 20, 0.9)' : ops('text', 0.9)} stroke={ops('text', 0.9)} strokeWidth={0.8} />
         ))}
@@ -1048,7 +1069,7 @@ const Furniture = memo(function Furniture({ view, size, boxes, quiet }: { view: 
           {km} km
         </text>
       </g>
-      <g transform={`translate(${L + Math.max(bar + 52, 120)} ${size.h - B - 30})`}>
+      <g transform={`translate(${plateX + Math.max(bar + 52, 120)} ${size.h - B - 30 - lift})`}>
         <circle r={13} fill="rgba(6, 11, 20, 0.7)" stroke="rgb(var(--fc-bronze))" strokeOpacity={0.6} />
         <path d="M0 -10L4 3L0 0.5L-4 3Z" fill="#e8c68a" />
         <path d="M0 10L4 3L0 0.5L-4 3Z" fill="none" stroke="rgb(var(--fc-bronze))" strokeWidth={0.8} />

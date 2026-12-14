@@ -109,14 +109,15 @@ export default function HomePanel({
   const evKinds = Object.entries(ch.events) as [EventKind, number][];
   return (
     <div className="space-y-4 p-3 text-[11px]">
-      <section className="grid grid-cols-1 gap-2 sm:grid-cols-3" aria-label="Key numbers">
+      {/* The trends (21.0): the header already shows each number, so Home shows where it is heading. The value stays
+          for screen readers and in the tile's title, not as a second big figure. */}
+      <section className="grid grid-cols-1 gap-2 sm:grid-cols-3" aria-label="Trends this month">
         {kpis.map((k) => (
-          <div key={k.label} className="min-w-0 rounded border border-ops-line/60 p-2">
-            <div className="label">{k.label}</div>
+          <div key={k.label} className="min-w-0 rounded border border-ops-line/60 px-2 py-1.5" title={`${k.label}: ${k.value}`}>
             <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-              <span className={`font-sans text-[22px] font-semibold leading-tight ${k.tone}`}>{k.value}</span>
+              <span className="label">{k.label}<span className="sr-only">: {k.value}</span></span>
               {/* An arrow as well as a colour, so the change reads in the colour-blind palette too (19.3). */}
-              {k.delta && <span className={`text-[10px] ${deltaTone(k.d)}`}>{k.d > 0 ? '▲ ' : k.d < 0 ? '▼ ' : ''}{k.delta} this month</span>}
+              {k.delta && <span className={`text-[11px] ${deltaTone(k.d)}`}>{k.d > 0 ? '▲ ' : k.d < 0 ? '▼ ' : ''}{k.delta}</span>}
             </div>
             <div className="mt-1">
               <Sparkline values={k.series} color={k.color} label={`${k.label} trend`} />
