@@ -36,6 +36,9 @@
   - The site panel shows the site's own building.
   - The term report strikes your grade as a medal: gold, silver or bronze, or cracked iron for an F.
   - Committee members at the hearing have portrait plates on their faction's colour.
+  - The Auditor-General and plant managers have portraits too.
+  - The Intel tab opens with the rival's crest, its name and how far its programme has come.
+  - The Industry tab's plots show the map's drawing of what stands on them.
 - **Sound:**
   - An original four-note signature plays at big moments and at the end of a term. It turns minor if you are
     dismissed.

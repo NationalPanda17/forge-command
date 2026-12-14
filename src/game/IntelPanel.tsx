@@ -15,6 +15,7 @@ import { BACKUPS_COST, CYBER_AREA_IDS, CYBER_LEVEL, MAX_CYBER, attackOdds, cyber
 import { DISCONTENT_WORD, HF, discontentAt } from '../sim/homefront';
 import { pct } from '../ui/format';
 import IntelOpsSection from './IntelOpsSection';
+import RivalCrest from './RivalCrest';
 
 export default function IntelPanel({ state, act }: { state: SimState; act: (a: SimAction) => void }) {
   const known = state.rival.known;
@@ -23,6 +24,17 @@ export default function IntelPanel({ state, act }: { state: SimState; act: (a: S
   const raise: SimAction = { type: 'cyberDefence', area: 'plants' };
   return (
     <div className="space-y-4 p-3 text-[11px]">
+      {/* The other side, with a face (21.0): its crest, its name and how far its programme has come. */}
+      <header className="flex items-center gap-3 rounded border border-ops-red/30 bg-ops-red/5 p-2">
+        <RivalCrest size={38} />
+        <div className="min-w-0">
+          <div className="label !text-ops-red">Rival power</div>
+          <div className="font-sans text-[17px] font-semibold capitalize leading-tight text-white">{RIVAL_NAME.replace(/^the /, '')}</div>
+          <div className="text-ops-dim">
+            {known.length} new {known.length === 1 ? 'weapon' : 'weapons'} fielded · {left} more under way
+          </div>
+        </div>
+      </header>
       <p className="text-ops-text">
         {RIVAL_NAME[0].toUpperCase() + RIVAL_NAME.slice(1)} keeps building. Each new weapon changes which rounds you need and how many. Intel warns about three months ahead, and every one has a counter you can research.
       </p>
