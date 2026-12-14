@@ -514,11 +514,20 @@ export default function Shell({ initial, onMenu }: { initial: SimState; onMenu: 
   const watch = useMemo(() => watchList(slow), [slow]);
   // The advisor's first steps as numbered pins on the map (21.0, studio review Phase 2): the same order as the Home
   // card, at most three, only on sites without a badge of their own. Kept as the same object while unchanged.
+  // The advice itself is worked out here once (it tries each move on a copy of the game, so it is costly): at most
+  // every 1.5 seconds while the clock runs, at once when it stands still. Home's advisor card is given the same list.
+  const adviceRef = useRef<{ s: SimState | null; t: number; list: ReturnType<typeof advise> }>({ s: null, t: 0, list: [] });
+  {
+    const now = typeof performance === 'undefined' ? 0 : performance.now();
+    const a = adviceRef.current;
+    if (a.s !== slow && (speed === 0 || now - a.t > 1500 || a.s?.over !== slow.over)) adviceRef.current = { s: slow, t: now, list: advise(slow) };
+  }
+  const adviceList = adviceRef.current.list;
   const pinsRef = useRef<{ sig: string; m: Record<string, MapMarker>; pins: Record<string, string> } | null>(null);
   const { m: pinned, pins: advicePins } = useMemo(() => {
     const pins: Record<string, string> = {};
     let n = 0;
-    for (const a of advise(slow)) {
+    for (const a of adviceList) {
       const site = a.site ?? (a.action && 'site' in a.action ? (a.action.site as string) : undefined);
       if (!site || pins[site] || markers[site]?.badge || markers[site]?.hidden || !markers[site]) continue;
       pins[site] = String(++n);
@@ -529,7 +538,7 @@ export default function Shell({ initial, onMenu }: { initial: SimState; onMenu: 
     const m = sig ? Object.fromEntries(Object.entries(markers).map(([id, k]) => [id, pins[id] ? { ...k, badge: pins[id] } : k])) : markers;
     pinsRef.current = { sig, m, pins };
     return pinsRef.current;
-  }, [slow, markers]);
+  }, [adviceList, markers]);
   alertRef.current = alertGroups(watch).map((g) => g.panel);
   const badges = useMemo(() => panelBadges(slow, watch, unread), [slow, watch, unread]);
   const group = groupOf(panel);
@@ -967,7 +976,7 @@ export default function Shell({ initial, onMenu }: { initial: SimState; onMenu: 
             {panel === 'strategy' && <StrategyPanel state={state} act={act} />}
             {panel === 'money' && <MoneyPanel state={state} act={act} />}
             {panel === 'guide' && <GuidePanel />}
-            {panel === 'home' && <HomePanel state={slow} pins={advicePins} act={act} seen={seen} unread={unread} onPanel={setPanel} onSite={select} onLine={showMaterial} onMaterial={showMaterial} />}
+            {panel === 'home' && <HomePanel state={slow} pins={advicePins} advice={adviceList} act={act} seen={seen} unread={unread} onPanel={setPanel} onSite={select} onLine={showMaterial} onMaterial={showMaterial} />}
             {panel === 'inbox' && <InboxPanel state={state} readKey={readKey} tip={tip} onMarkRead={markRead} onPanel={setPanel} onSite={select} />}
             </Suspense>
             </PanelBoundary>

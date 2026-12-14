@@ -22,7 +22,10 @@ export default function AdvisorCard({
   onMaterial,
   hideDecisions = false,
   pins,
+  advice,
 }: {
+  /** The advice, when the screen has already worked it out (21.0); otherwise the card works it out itself. */
+  advice?: Advice[];
   /** The advisor's steps numbered on the map (21.0), by site: the card shows the same number. */
   pins?: Record<string, string>;
   /** Leave out the "answer the decisions" move where the screen has its own button for them. */
@@ -49,7 +52,8 @@ export default function AdvisorCard({
       return () => clearTimeout(t);
     }
   }, [state]);
-  const items = useMemo(() => advise(snap), [snap]);
+  const own = useMemo(() => (advice ? null : advise(snap)), [snap, advice]);
+  const items = advice ?? own ?? [];
   // The count and the tooltip use the snapshot; a click works out the steps afresh from the game as it is now.
   const safe = useMemo(() => safeAdvice(snap), [snap]);
   const [planOpen, setPlanOpen] = useState(false);

@@ -4,7 +4,7 @@ import { FRONT_REGION, frontCover, frontState } from '../sim/scenarios';
 import { REGIONS } from '../sim/world';
 import { useMemo } from 'react';
 import type { SimAction } from '../sim/actions';
-import { threeMonthPlan } from '../sim/advisor';
+import { threeMonthPlan, type Advice } from '../sim/advisor';
 import AdvisorCard from './AdvisorCard';
 import type { MaterialId } from '../sim/world';
 import { GOALS, projectMandate, type GoalId } from '../sim/mandate';
@@ -72,6 +72,7 @@ const deltaTone = (v: number) => (v > 0 ? 'text-ops-green' : v < 0 ? 'text-ops-r
 export default function HomePanel({
   state,
   pins,
+  advice,
   act,
   seen,
   unread,
@@ -82,6 +83,8 @@ export default function HomePanel({
 }: {
   /** The advisor's numbered pins on the map, by site (21.0). */
   pins?: Record<string, string>;
+  /** The advice, already worked out by the game screen (21.0), so it is not worked out twice. */
+  advice?: Advice[];
   state: SimState;
   act: (a: SimAction) => void;
   seen: Snapshot;
@@ -146,7 +149,7 @@ export default function HomePanel({
             <Btn onClick={() => onPanel('inbox')}>{unread ? `Log · ${unread} new` : 'Log'}</Btn>
           </span>
         </div>
-        <AdvisorCard hideDecisions={state.strategy.decisions.length > 0} pins={pins} state={state} act={act} onPanel={(p) => onPanel(p === 'programmes' ? 'policy' : (p as PanelId))} onSite={onSite} onMaterial={onMaterial ?? ((m) => onLine(m as LineId))} />
+        <AdvisorCard hideDecisions={state.strategy.decisions.length > 0} pins={pins} advice={advice} state={state} act={act} onPanel={(p) => onPanel(p === 'programmes' ? 'policy' : (p as PanelId))} onSite={onSite} onMaterial={onMaterial ?? ((m) => onLine(m as LineId))} />
       </section>
 
       <MandateCard m={mandate} />
