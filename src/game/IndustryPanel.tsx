@@ -7,6 +7,7 @@ import type { SimState } from '../sim/types';
 import { FINISHED, MATERIALS, RECIPES, REGIONS, SITES, SITE_BY_ID, type LineId } from '../sim/world';
 import { Bar, Btn } from '../ui/kit';
 import { money, qty } from '../ui/format';
+import { SiteArt } from '../ui/map/siteArt';
 
 const ARSENALS = SITES.filter((d) => d.owner === 'state' && d.kind === 'arsenal').map((d) => d.id);
 const recipeLabel = (r: string) => `${MATERIALS[RECIPES[r].output].name} (${RECIPES[r].name.toLowerCase()})`;
@@ -43,10 +44,16 @@ export default function IndustryPanel({ state, act, onSite, onHighlight }: { sta
             const a: SimAction = { type: 'found', plot: id, recipe: r };
             return (
               <li key={id} className="rounded border border-ops-line/60 p-2" onMouseEnter={() => onHighlight(`plot-${id}`)} onMouseLeave={() => onHighlight(null)}>
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <button type="button" className="text-white hover:underline" onClick={() => onSite(id)}>
-                    {founded ? site.plantName : def.name}
-                  </button>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    {/* The plot as the map draws it (21.0): bare ground, scaffolding while building, then the plant. */}
+                    <svg width={30} height={26} viewBox="-20 -20 40 35" aria-hidden="true" className="shrink-0">
+                      <SiteArt kind={founded ? site.plantKind ?? 'plot' : 'plot'} size={30} owner="state" rim="rgb(var(--ops-amber))" tone={founded && site.status === 'building' ? 'build' : 'ok'} still />
+                    </svg>
+                    <button type="button" className="min-w-0 text-left text-white hover:underline" onClick={() => onSite(id)}>
+                      {founded ? site.plantName : def.name}
+                    </button>
+                  </span>
                   <span className="text-ops-dim">{REGIONS[def.region].name}</span>
                 </div>
                 {founded ? (
