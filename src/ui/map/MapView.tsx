@@ -1591,7 +1591,7 @@ export default function MapView(props: MapViewProps): JSX.Element {
               {layers.night && <NightLayer uid={uid} />}
               <RegionLayer uid={uid} show={layers.regions} crisis={crisisRegion} />
               {/* Towns as clusters of buildings (21.0), under the routes and the sites. */}
-              <TownsLayer world={CITIES.map((c) => c.name).join('|')} />
+              <TownsLayer world={CITIES.map((c) => c.name).join('|')} night={layers.night} />
               <RoutesLayer layers={layers} use={routeUse} sig={useSig} network={network} showPlans={showPlans} highlight={highlight} />
             </g>
             {/* The full-window map (19.3) has no sheet: the world fades into fog at its edges and the fog runs to the screen's. */}

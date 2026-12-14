@@ -87,7 +87,7 @@ function towns(): Town[] {
 }
 
 /** The towns' buildings and streets, in map units (drawn inside the map's transform, under routes and sites). */
-export const TownsLayer = memo(function TownsLayer({ world }: { world: string }) {
+export const TownsLayer = memo(function TownsLayer({ world, night = false }: { world: string; /** Lit windows (the Night layer). */ night?: boolean }) {
   void world; // Redrawn when the world changes; the towns themselves are cached per world.
   return (
     <g pointerEvents="none" aria-hidden="true">
@@ -101,6 +101,8 @@ export const TownsLayer = memo(function TownsLayer({ world }: { world: string })
               <rect className="l1" x={-hs.w / 2 + 0.35} y={-hs.h / 2 + 0.35} width={hs.w} height={hs.h} fill="rgba(4, 8, 14, 0.55)" />
               <rect x={-hs.w / 2} y={-hs.h / 2} width={hs.w} height={hs.h} fill={hs.roof} />
               <rect className="l1" x={-hs.w / 2} y={-hs.h / 2} width={hs.w} height={hs.h * 0.35} fill="rgba(255, 255, 255, 0.16)" />
+              {/* At night (21.0) some windows are lit: two out of three houses, a warm square each. */}
+              {night && i % 3 !== 2 && <rect x={-0.35} y={-0.3} width={0.7} height={0.6} fill="#ffd38a" opacity={0.9} />}
             </g>
           ))}
           {t.civic && (
