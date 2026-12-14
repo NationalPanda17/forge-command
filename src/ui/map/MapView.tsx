@@ -777,25 +777,87 @@ const VEHICLE: Record<string, string> = {
 };
 const BRIDGE = 'M-5 -2H-2V2H-5Z';
 
+/** At most this many vehicles are drawn (21.0): beyond it the busiest map would cost more per frame than it shows. */
+const MAX_VEHICLES = 160;
+
+/** Reduced motion, by the system setting or the game's own (html.rm): vehicles then move once a game day, not every frame. */
+const reducedMotion = () =>
+  typeof document !== 'undefined' && (document.documentElement.classList.contains('rm') || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches));
+
+interface ShipPlace {
+  transform: string;
+  mode: string;
+  color: string;
+  wake: string | null;
+}
+
+/** Where a shipment is at clock time t, and how it is drawn there. */
+function placeShipment(sh: MapShipment, t: number | null, k: number): ShipPlace | null {
+  const { legs, total } = legsFor(sh.path, sh.mode);
+  const prog = t !== null && sh.depart !== undefined && sh.arrive !== undefined ? (t - sh.depart) / Math.max(0.5, sh.arrive - sh.depart) : sh.progress;
+  const at = Math.max(0, Math.min(1, prog)) * total;
+  const head = shipPoint(legs, at);
+  if (!head) return null;
+  const p = G.clampToFrame(head.p);
+  const back = shipPoint(legs, Math.max(0, at - 3 * k))!.p;
+  const ahead = at < total - 1e-6 ? shipPoint(legs, Math.min(total, at + 3 * k))!.p : p;
+  const deg = (Math.atan2(ahead[1] - back[1], ahead[0] - back[0]) * 180) / Math.PI;
+  const wake = head.mode === 'sea' ? G.linePath([at - 22 * k, at - 10 * k, at].map((v) => G.clampToFrame(shipPoint(legs, v)!.p))) : null;
+  return { transform: `translate(${p[0]} ${p[1]}) rotate(${deg}) scale(${k * 1.3})`, mode: head.mode, color: sh.color ?? MODE_COLOR[head.mode] ?? ops('text'), wake };
+}
+
+interface ShipNodes {
+  g: SVGGElement | null;
+  body: SVGPathElement | null;
+  bridge: SVGPathElement | null;
+  wake: SVGPathElement | null;
+  mode: string;
+}
+
 const ShipmentsLayer = memo(function ShipmentsLayer({ S, shipments, clock, paused, aggregate }: { S: number; shipments: MapShipment[]; clock?: () => number; paused?: boolean; aggregate?: boolean }) {
   const k = 1 / S;
-  // Redraw every frame while time is moving, so shipments glide instead of hopping a day at a time.
-  const [now, setNow] = useState(() => clock?.() ?? 0);
+  const shown = useMemo(() => (shipments.length > MAX_VEHICLES ? shipments.slice(0, MAX_VEHICLES) : shipments), [shipments]);
+  // The drawn elements of each vehicle, so a frame moves them without React redrawing the layer (21.0). Before, every
+  // vehicle was rebuilt through React on every animation frame.
+  const nodes = useRef(new Map<number, ShipNodes>());
+  const shownRef = useRef(shown);
+  shownRef.current = shown;
   useEffect(() => {
     if (!clock || paused || aggregate) return;
     let raf = 0;
     let prev = -1;
+    const reduced = reducedMotion();
     const loop = () => {
-      const t = clock();
+      const raw = clock();
+      const t = reduced ? Math.floor(raw) : raw;
       if (Math.abs(t - prev) > 1e-4) {
         prev = t;
-        setNow(t);
+        for (const sh of shownRef.current) {
+          const n = nodes.current.get(sh.id);
+          if (!n?.g) continue;
+          const pl = placeShipment(sh, t, k);
+          if (!pl) continue;
+          n.g.setAttribute('transform', pl.transform);
+          if (pl.mode !== n.mode) {
+            // A shipment changes mode at a port or a railhead: the vehicle changes with it.
+            n.mode = pl.mode;
+            n.body?.setAttribute('d', VEHICLE[pl.mode] ?? VEHICLE.road);
+            n.body?.setAttribute('fill', pl.color);
+            n.bridge?.setAttribute('display', pl.mode === 'sea' ? 'inline' : 'none');
+          }
+          if (n.wake) {
+            if (pl.wake) {
+              n.wake.setAttribute('d', pl.wake);
+              n.wake.setAttribute('display', 'inline');
+            } else n.wake.setAttribute('display', 'none');
+          }
+        }
       }
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [clock, paused, aggregate]);
+  }, [clock, paused, aggregate, k]);
 
   if (aggregate) {
     // Zoomed out or on a small screen: one moving flow line per busy route instead of every vehicle.
@@ -819,26 +881,24 @@ const ShipmentsLayer = memo(function ShipmentsLayer({ S, shipments, clock, pause
     );
   }
 
+  const t0 = clock ? clock() : null;
   return (
     <g pointerEvents="none">
-      {shipments.map((sh) => {
-        const { legs, total } = legsFor(sh.path, sh.mode);
-        const prog = clock && sh.depart !== undefined && sh.arrive !== undefined ? (now - sh.depart) / Math.max(0.5, sh.arrive - sh.depart) : sh.progress;
-        const at = Math.max(0, Math.min(1, prog)) * total;
-        const head = shipPoint(legs, at);
-        if (!head) return null;
-        const color = sh.color ?? MODE_COLOR[head.mode] ?? ops('text');
-        const p = G.clampToFrame(head.p);
-        const back = shipPoint(legs, Math.max(0, at - 3 * k))!.p;
-        const ahead = at < total - 1e-6 ? shipPoint(legs, Math.min(total, at + 3 * k))!.p : p;
-        const deg = (Math.atan2(ahead[1] - back[1], ahead[0] - back[0]) * 180) / Math.PI;
-        const wake = head.mode === 'sea' ? [at - 22 * k, at - 10 * k, at].map((v) => G.clampToFrame(shipPoint(legs, v)!.p)) : null;
+      {shown.map((sh) => {
+        const pl = placeShipment(sh, t0, k);
+        if (!pl) return null;
+        const keep = (patch: Partial<ShipNodes>) => {
+          const n = nodes.current.get(sh.id) ?? { g: null, body: null, bridge: null, wake: null, mode: pl.mode };
+          Object.assign(n, patch);
+          if (!n.g && !n.body && !n.wake) nodes.current.delete(sh.id);
+          else nodes.current.set(sh.id, n);
+        };
         return (
           <g key={sh.id}>
-            {wake && <path d={G.linePath(wake)} fill="none" stroke="rgba(220, 236, 250, 0.35)" strokeWidth={2 * k} strokeLinecap="round" />}
-            <g className="fcm-vehicle" transform={`translate(${p[0]} ${p[1]}) rotate(${deg}) scale(${k * 1.3})`}>
-              <path d={VEHICLE[head.mode] ?? VEHICLE.road} fill={color} stroke="rgba(6, 11, 20, 0.95)" strokeWidth={1} strokeLinejoin="round" />
-              {head.mode === 'sea' && <path d={BRIDGE} fill="rgba(6, 11, 20, 0.85)" />}
+            <path ref={(el) => keep({ wake: el })} d={pl.wake ?? ''} display={pl.wake ? 'inline' : 'none'} fill="none" stroke="rgba(220, 236, 250, 0.35)" strokeWidth={2 * k} strokeLinecap="round" />
+            <g ref={(el) => keep({ g: el, mode: pl.mode })} className="fcm-vehicle" transform={pl.transform}>
+              <path ref={(el) => keep({ body: el })} d={VEHICLE[pl.mode] ?? VEHICLE.road} fill={pl.color} stroke="rgba(6, 11, 20, 0.95)" strokeWidth={1} strokeLinejoin="round" />
+              <path ref={(el) => keep({ bridge: el })} d={BRIDGE} fill="rgba(6, 11, 20, 0.85)" display={pl.mode === 'sea' ? 'inline' : 'none'} />
             </g>
           </g>
         );
