@@ -20,6 +20,7 @@ import RivalCrest from './RivalCrest';
 export default function IntelPanel({ state, act }: { state: SimState; act: (a: SimAction) => void }) {
   const known = state.rival.known;
   const left = state.rival.order.length - known.length;
+  const fieldedCount = known.filter((k) => k.fielded <= state.day).length;
   const level = cyberLevel(state);
   const raise: SimAction = { type: 'cyberDefence', area: 'plants' };
   return (
@@ -31,7 +32,7 @@ export default function IntelPanel({ state, act }: { state: SimState; act: (a: S
           <div className="label !text-ops-red">Rival power</div>
           <div className="font-sans text-[17px] font-semibold capitalize leading-tight text-white">{RIVAL_NAME.replace(/^the /, '')}</div>
           <div className="text-ops-dim">
-            {known.length} new {known.length === 1 ? 'weapon' : 'weapons'} fielded · {left} more under way
+            {fieldedCount} new {fieldedCount === 1 ? 'weapon' : 'weapons'} fielded · {known.length - fieldedCount + left} more coming
           </div>
         </div>
       </header>

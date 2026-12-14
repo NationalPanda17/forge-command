@@ -30,6 +30,7 @@
 - **Town windows light up** when the Night layer is on.
 - **New lines light up:** when a rail, road or sea link opens or is upgraded, a bright line draws along it and fades.
 - **Struck sites burn:** a damaged site shows a scorch mark, flames and black smoke, apart from a site that is only down.
+- **Engineering programme, grouped:** answers to the rival first (marked red when the weapon is already in the field), then new production lines, then better plants and parts; finished projects go last.
 - **Construction sites:** a plant being built stands under scaffolding with a tower crane, instead of looking idle.
 - **Big moments look the part:**
   - The Newspaper is a printed page: cream newsprint, a serif masthead, column rules and a drop cap.
