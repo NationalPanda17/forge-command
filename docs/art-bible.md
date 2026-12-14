@@ -54,6 +54,16 @@ Every colour has an Okabe–Ito twin for the colour-blind palette (Settings, Dis
   the owner's pad: a rounded square for your sites, an ellipse for private firms, a diamond for foreign ones, rimmed in
   the owner's colour. **Light means strain:** a quiet building is running; an amber light means short of something; a
   red glow means down; faded means idle. Working plants smoke (still when zoomed out, gone under reduced motion).
+  A plant **being built** stands faded under scaffolding with a tower crane; a **struck** site has a scorch mark,
+  flickering flames and black smoke. The same drawing appears in the site panel's header and on the Industry tab's
+  plots, so a place looks the same on the map and in the panels.
+- **A fix lands visibly:** when a link opens or an upgrade finishes, a pale line draws along it end to end and fades over
+  six seconds.
+- **Portrait plates** (`src/game/Portrait.tsx`): small framed head-and-shoulders drawings for the Committee's members (on
+  their faction's colour), the Auditor-General and plant managers (on slate). Officers wear uniform with shoulder boards.
+  Looks are set by name, so a face never changes. Every person is fictional.
+- **Printed matter:** the Newspaper is cream newsprint with black ink and a system serif; the term's grade is a struck
+  medal (gold A, silver B, bronze C and D, cracked iron F), with the letter always written.
 - **Towns** (21.0, `src/ui/map/towns.tsx`) are clusters of roofs along two streets, sized by population, laid out from a
   hash of the name so they never change. Shadows and lit edges only when zoomed in.
 - **Vehicles** are silhouettes with a darker detail layer: a locomotive and two wagons, a lorry, a cargo ship with its
