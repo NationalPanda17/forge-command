@@ -188,8 +188,12 @@ const LOD_CSS = `
 .fcm[data-lod="0"] .fcm-puff,.fcm[data-lod="1"] .fcm-puff{animation:none;opacity:.55;transform:translate(1px,-3px)}
 .fcm[data-lod="0"] .fcm-puff2,.fcm[data-lod="1"] .fcm-puff2{display:none}
 html.rm .fcm-puffs{display:none}
-.fc-paused .fcm-flow,.fc-paused .fcm-build,.fc-paused .fcm-pulse{animation-play-state:paused}
-@media (prefers-reduced-motion:reduce){.fcm-pulse,.fcm-crisis,.fcm-build,.fcm-flow,.fcm-flame{animation:none}.fcm-ripple,.fcm-puffs{display:none}}
+.fc-paused .fcm-flow,.fc-paused .fcm-build,.fc-paused .fcm-pulse,.fc-paused .fcm-open,.fc-paused .fcm-open-glow{animation-play-state:paused}
+@keyframes fcm-open{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.fcm-open{animation:fcm-open 1.6s ease-out both,fcm-open-fade 6s ease-in both}
+@keyframes fcm-open-fade{0%,55%{opacity:1}100%{opacity:0}}
+.fcm-open-glow{animation:fcm-open-fade 6s ease-in both}
+@media (prefers-reduced-motion:reduce){.fcm-pulse,.fcm-crisis,.fcm-build,.fcm-flow,.fcm-flame,.fcm-open,.fcm-open-glow{animation:none}.fcm-ripple,.fcm-puffs{display:none}}
 `;
 
 // ---------- Static layers ----------
@@ -389,7 +393,7 @@ function busyColor(u: number | undefined, base: string): string {
   return u >= 0.85 ? ops('red') : ops('amber');
 }
 
-const RoutesLayer = memo(
+export const RoutesLayer = memo(
   function RoutesLayer({ layers, use, network, showPlans, highlight }: { layers: MapLayers; use: Record<string, number> | undefined; sig: string; network?: MapNetwork; showPlans?: boolean; highlight?: string | null }) {
     const built = G.CANDIDATE_GEOMS.filter((g) => network?.built.includes(g.id));
     const live = [...G.ROUTE_GEOMS, ...built];
@@ -397,8 +401,33 @@ const RoutesLayer = memo(
     const plans = G.CANDIDATE_GEOMS.filter((g) => !network?.built.includes(g.id) && (showPlans || network?.building.includes(g.id) || highlight === g.id));
     const upgraded = live.filter((g) => (network?.upgrades[g.key] ?? 0) > 0 || network?.upgrading.includes(g.key));
     const lit = highlight ? [...live, ...G.CANDIDATE_GEOMS].filter((g) => g.key === highlight || (g as { id?: string }).id === highlight) : [];
+    // A line that opens or is upgraded lights up along its length for a few seconds (21.0), so the fix is seen landing.
+    const seen = useRef<{ built: Set<string>; up: Record<string, number> } | null>(null);
+    const [opened, setOpened] = useState<{ keys: string[]; at: number } | null>(null);
+    useEffect(() => {
+      if (!network) return;
+      const prev = seen.current;
+      seen.current = { built: new Set(network.built), up: { ...network.upgrades } };
+      if (!prev) return;
+      const keys = [
+        ...G.CANDIDATE_GEOMS.filter((g) => network.built.includes(g.id) && !prev.built.has(g.id)).map((g) => g.key),
+        ...Object.entries(network.upgrades).filter(([k, v]) => v > (prev.up[k] ?? 0)).map(([k]) => k),
+      ];
+      if (!keys.length) return;
+      const at = Date.now();
+      setOpened({ keys, at });
+      const t = window.setTimeout(() => setOpened((o) => (o?.at === at ? null : o)), 6500);
+      return () => window.clearTimeout(t);
+    }, [network]);
+    const fresh = opened ? live.filter((g) => opened.keys.includes(g.key)) : [];
     return (
       <g fill="none" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none">
+        {fresh.map((g) => (
+          <g key={`o-${g.key}-${g.mode}-${opened?.at}`}>
+            <path className="fcm-open-glow" d={g.d} stroke={ops('cyan', 0.35)} strokeWidth={10} style={nss} />
+            <path className="fcm-open" d={g.d} pathLength={1} stroke="#e9fbff" strokeWidth={3} strokeDasharray="1 1" style={nss} />
+          </g>
+        ))}
         {lit.map((g) => (
           <path key={`h-${g.key}-${g.mode}`} d={g.d} stroke={ops('cyan', 0.35)} strokeWidth={12} style={nss} />
         ))}

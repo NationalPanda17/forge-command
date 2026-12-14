@@ -28,6 +28,7 @@
 - **The advisor answers the Committee's ask.** The round the Committee asked you to raise stays on the advisor's list
   until it reaches the asked level, and the card says what was asked.
 - **Town windows light up** when the Night layer is on.
+- **New lines light up:** when a rail, road or sea link opens or is upgraded, a bright line draws along it and fades.
 - **Struck sites burn:** a damaged site shows a scorch mark, flames and black smoke, apart from a site that is only down.
 - **Construction sites:** a plant being built stands under scaffolding with a tower crane, instead of looking idle.
 - **Big moments look the part:**
