@@ -32,6 +32,7 @@
 - **Struck sites burn:** a damaged site shows a scorch mark, flames and black smoke, apart from a site that is only down.
 - **Engineering programme, grouped:** answers to the rival first (marked red when the weapon is already in the field), then new production lines, then better plants and parts; finished projects go last.
 - **Key staff as cards:** each role is a card with the holder's portrait, skill and what they bring, a clear Let go button, and the candidates below with their faces.
+- **The log has icons:** each entry shows its kind (the rival, strikes, money, power, sabotage, good news…) as an icon on a tile in its tone.
 - **Construction sites:** a plant being built stands under scaffolding with a tower crane, instead of looking idle.
 - **Big moments look the part:**
   - The Newspaper is a printed page: cream newsprint, a serif masthead, column rules and a drop cap.
