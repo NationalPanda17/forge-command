@@ -38,6 +38,7 @@
   - Committee members at the hearing have portrait plates on their faction's colour.
   - The Auditor-General, plant managers and union leaders have portraits too.
   - The Intel tab opens with the rival's crest, its name and how far its programme has come.
+  - Allies and supplier nations fly flags of their own in the Allies tab, every one fictional.
   - The Industry tab's plots show the map's drawing of what stands on them.
 - **Sound:**
   - An original four-note signature plays at big moments and at the end of a term. It turns minor if you are
