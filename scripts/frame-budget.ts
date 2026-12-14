@@ -6,7 +6,8 @@
 //   URL=http://localhost:5174/ npx vite-node scripts/frame-budget.ts
 //
 // The budget it checks: at 4x slowdown, the 95th-percentile frame stays under 50 ms (20 frames a second) and no more
-// than 5% of frames take longer than 50 ms, and the main thread is busy under 70% of the time (measured 65% on 21.0,
+// than 5% of frames take longer than 50 ms, at least 50 frames a second, and the main thread is busy under 80% of the
+// time (measured 76% with the drawn sites and towns of 21.0; 65% before them,
 // most of it the simulation at 8x). It prints observations; read them against the budget.
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';

@@ -72,7 +72,8 @@ function rotatedBox(cx: number, cy: number, w: number, size: number, deg: number
 
 // ---------- Sizes shared with the renderer ----------
 
-export const markerPx = (S: number) => Math.max(11, Math.min(28, 18 + 4 * Math.log2(S)));
+/** A site marker's footprint in pixels. Raised in 21.0, when sites became drawn buildings that need room to read. */
+export const markerPx = (S: number) => (S <= 1 ? Math.max(13, 23 + 5 * Math.log2(S)) : Math.min(52, 23 + 10 * Math.log2(S)));
 /** Shrinks text on small maps (phones). */
 export const uiScale = (S: number) => Math.max(0.72, Math.min(1, 0.6 + 0.4 * S));
 export const cityDot = (pop: number) => 1.8 + Math.sqrt(pop) / 12;

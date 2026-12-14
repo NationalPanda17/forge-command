@@ -5,8 +5,10 @@ import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, 
 import { CITIES, REGIONS, ROUTE_KEY, SITES, SITE_BY_ID, type RegionId, type SiteDef, type SiteKind } from '../../sim/world';
 import * as G from './geo';
 import { countryTitle, onWorldChange } from '../../sim/worldgen';
-import { KIND_LABEL, SITE_KINDS, SiteIcon, SiteIconSvg } from './icons';
+import { KIND_LABEL, SITE_KINDS } from './icons';
 import { FONT_BODY, FONT_HEAD, FONT_MONO, SITE_FONT, SITE_SUB_FONT, SITE_SUB_GAP, EXIT_FIRST_GAP, EXIT_LINE_GAP, cityDot, citySize, clashes, kindLine, layoutMap, markerAt, markerPx, resetTextWidths, smallTextBox, spreadMarkers, uiScale, type Box, type ExitGroup, type Layout, type Placed } from './layout';
+import { SiteArt, SiteArtDefs } from './siteArt';
+import { TownsLayer } from './towns';
 
 // ---------- Public types ----------
 
@@ -91,9 +93,14 @@ const COAST = 'rgba(132, 204, 236, 0.6)';
 const WATER = '#12304c';
 const RIVER = 'rgba(96, 178, 226, 0.8)';
 const RAIL = 'rgba(176, 194, 218, 0.9)';
-const ROAD = 'rgba(222, 196, 142, 0.85)';
+// Roads in warm asphalt grey (21.0): the old tan read as amber, which is kept for command and strain.
+const ROAD = 'rgba(196, 189, 174, 0.8)';
 
-export const MODE_COLOR: Record<string, string> = { rail: ops('amber'), road: ops('text'), sea: ops('cyan'), air: ops('violet') };
+/** Vehicles in natural liveries (21.0): steel trains, cream lorries, grey-blue ships, pale aircraft. Not amber, which
+ * means command and strain. */
+export const MODE_COLOR: Record<string, string> = { rail: '#d3dae4', road: '#e6ddc8', sea: '#a9c7dc', air: '#d6cdf0' };
+/** Freight flows when zoomed out: one neutral warm grey for every mode (the dash pattern tells them apart). */
+const FLOW_COLOR = 'rgba(214, 206, 190, 0.8)';
 const TONE_COLOR: Record<NonNullable<MapMarker['tone']>, string> = { ok: ops('green'), warn: ops('amber'), bad: ops('red'), idle: ops('dim') };
 const OWNER_COLOR: Record<SiteDef['owner'], string> = { state: ops('cyan'), private: ops('text'), foreign: ops('violet') };
 // Regions have muted hues of their own: amber, green and red are for command and status, never for territory.
@@ -168,8 +175,17 @@ const LOD_CSS = `
 @keyframes fcm-flow{to{stroke-dashoffset:-18}}
 .fcm-flow{animation:fcm-flow 1.4s linear infinite}
 .fcm-marker:hover .fcm-mbody{stroke-width:2.2}
+@keyframes fcm-puff{0%{transform:translate(0,0) scale(0.6);opacity:0}25%{opacity:.8}100%{transform:translate(2.5px,-7px) scale(1.6);opacity:0}}
+.fcm-puff{transform-box:fill-box;transform-origin:center;animation:fcm-puff 2.6s ease-out infinite}
+.fcm-puff2{animation-delay:1.3s}
+@keyframes fcm-flame{0%,100%{transform:scaleY(1)}50%{transform:scaleY(0.78)}}
+.fcm-flame{transform-box:fill-box;transform-origin:bottom;animation:fcm-flame .9s ease-in-out infinite}
+.fc-paused .fcm-puff,.fc-paused .fcm-flame{animation-play-state:paused}
+.fcm[data-lod="0"] .fcm-puff,.fcm[data-lod="1"] .fcm-puff{animation:none;opacity:.55;transform:translate(1px,-3px)}
+.fcm[data-lod="0"] .fcm-puff2,.fcm[data-lod="1"] .fcm-puff2{display:none}
+html.rm .fcm-puffs{display:none}
 .fc-paused .fcm-flow,.fc-paused .fcm-build,.fc-paused .fcm-pulse{animation-play-state:paused}
-@media (prefers-reduced-motion:reduce){.fcm-pulse,.fcm-crisis,.fcm-build,.fcm-flow{animation:none}.fcm-ripple{display:none}}
+@media (prefers-reduced-motion:reduce){.fcm-pulse,.fcm-crisis,.fcm-build,.fcm-flow,.fcm-flame{animation:none}.fcm-ripple,.fcm-puffs{display:none}}
 `;
 
 // ---------- Static layers ----------
@@ -179,6 +195,7 @@ const Defs = memo(function Defs({ uid }: { uid: string }) {
   return (
     <defs>
       {/* The face of a site counter: steel lit from above (one map at a time, so a fixed id is safe). */}
+      <SiteArtDefs />
       <linearGradient id="fc-plate" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stopColor="#24324a" />
         <stop offset="0.55" stopColor="#111a2a" />
@@ -600,22 +617,6 @@ const SitesLayer = memo(function SitesLayer({ S, markers, selected, focused, hov
         const kind = mk?.kind ?? s.kind;
         // A selected or hovered site shows at full size, whatever its rank.
         const t = sel || hovered === s.id ? 1 : tierScale(kind);
-        // A plated counter (17.2): a shadow under it, a steel face lit from above, the owner's rim, and a bevel inside it.
-        const shape = (inset: number, props: Record<string, unknown>) =>
-          s.owner === 'state' ? (
-            <rect x={-h + inset} y={-h + inset} width={m - inset * 2} height={m - inset * 2} rx={Math.max(1, 3.5 - inset)} {...props} />
-          ) : s.owner === 'foreign' ? (
-            <path d={`M0 ${-h - 2 + inset * 1.4}L${h + 2 - inset * 1.4} 0L0 ${h + 2 - inset * 1.4}L${-h - 2 + inset * 1.4} 0Z`} {...props} />
-          ) : (
-            <circle r={h + 0.5 - inset} {...props} />
-          );
-        const body = (
-          <>
-            <g transform="translate(0 1.4)">{shape(0, { fill: 'rgba(0, 0, 0, 0.55)' })}</g>
-            {shape(0, { className: 'fcm-mbody', fill: 'url(#fc-plate)', stroke: col, strokeWidth: 1.6 })}
-            {shape(1.7, { fill: 'none', stroke: 'rgba(255, 255, 255, 0.14)', strokeWidth: 0.8 })}
-          </>
-        );
         return (
           <g
             key={s.id}
@@ -655,17 +656,8 @@ const SitesLayer = memo(function SitesLayer({ S, markers, selected, focused, hov
               </g>
             )}
             {focused === s.id && !sel && <circle r={h + 5} fill="none" stroke={ops('text')} strokeWidth={1.5} strokeDasharray="3 2" />}
-            <g filter={undefined}>
-              {s.owner === 'state' ? (
-                <rect x={-h - 1.5} y={-h - 1.5} width={m + 3} height={m + 3} rx={4.5} fill="rgba(6, 11, 20, 0.6)" />
-              ) : (
-                <circle r={h + 2.5} fill="rgba(6, 11, 20, 0.6)" />
-              )}
-              {body}
-              {/* An arsenal carries a bronze outer ring: the sites the whole chain feeds. */}
-              {kind === 'arsenal' && <rect x={-h - 3.5} y={-h - 3.5} width={m + 7} height={m + 7} rx={5.5} fill="none" stroke="rgb(var(--fc-bronze))" strokeOpacity={0.85} strokeWidth={1.3} />}
-            </g>
-            <SiteIcon kind={mk?.kind ?? s.kind} size={m * 0.68} color={col} strokeWidth={1.9} fillOpacity={0.25} />
+            {/* The site as a building of its kind (21.0), lit only by strain: see siteArt.tsx. */}
+            <SiteArt kind={kind} size={m * 1.12} tone={mk?.tone} owner={s.owner} rim={OWNER_COLOR[s.owner]} />
             {mk?.badge && (
               <g transform={`translate(${h - 2} ${-h - 3})`}>
                 <rect x={0} y={-6.5} width={8 + mk.badge.length * 5.6} height={13} rx={6.5} fill={col} stroke="rgba(6, 11, 20, 0.9)" strokeWidth={1.2} />
@@ -875,7 +867,7 @@ const ShipmentsLayer = memo(function ShipmentsLayer({ S, shipments, clock, pause
     return (
       <g pointerEvents="none" fill="none" strokeLinecap="round">
         {[...count.entries()].map(([key, c]) => (
-          <path key={key} className="fcm-flow" d={c.d} stroke={MODE_COLOR[c.mode] ?? ops('text')} strokeOpacity={0.85} strokeWidth={1.2 + Math.log2(1 + c.n) * 1.1} strokeDasharray="2 7" style={nss} />
+          <path key={key} className="fcm-flow" d={c.d} stroke={FLOW_COLOR} strokeOpacity={0.85} strokeWidth={1.2 + Math.log2(1 + c.n) * 1.1} strokeDasharray="2 7" style={nss} />
         ))}
       </g>
     );
@@ -1566,6 +1558,8 @@ export default function MapView(props: MapViewProps): JSX.Element {
               {layers.weather && <WeatherLayer uid={uid} weather={weather} />}
               {layers.night && <NightLayer uid={uid} />}
               <RegionLayer uid={uid} show={layers.regions} crisis={crisisRegion} />
+              {/* Towns as clusters of buildings (21.0), under the routes and the sites. */}
+              <TownsLayer world={CITIES.map((c) => c.name).join('|')} />
               <RoutesLayer layers={layers} use={routeUse} sig={useSig} network={network} showPlans={showPlans} highlight={highlight} />
             </g>
             {/* The full-window map (19.3) has no sheet: the world fades into fog at its edges and the fog runs to the screen's. */}
@@ -1762,7 +1756,9 @@ export function MapLegend({ className = 'panel p-3' }: { className?: string }) {
       <div className="grid grid-cols-2 gap-x-3 gap-y-1 sm:grid-cols-3">
         {SITE_KINDS.map((k) => (
           <div key={k} className="flex items-center gap-1.5 text-ops-text">
-            <SiteIconSvg kind={k} size={16} className="shrink-0 text-ops-cyan" />
+            <svg width={26} height={22} viewBox="-18 -18 36 34" aria-hidden="true" className="shrink-0">
+              <SiteArt kind={k} size={32} tone="ok" owner="state" rim={OWNER_COLOR.state} still />
+            </svg>
             <span className="truncate">{KIND_LABEL[k]}</span>
           </div>
         ))}
@@ -1785,14 +1781,16 @@ export function MapLegend({ className = 'panel p-3' }: { className?: string }) {
           <div className="label mb-1.5">Status</div>
           {(
             [
-              ['ok', 'Running'],
-              ['warn', 'Strained'],
-              ['bad', 'Down'],
-              ['idle', 'Idle'],
+              ['ok', 'Running: no light'],
+              ['warn', 'Short of something: amber light'],
+              ['bad', 'Down: red glow'],
+              ['idle', 'Idle: faded'],
             ] as const
           ).map(([t, l]) => (
             <div key={t} className="flex items-center gap-2 text-ops-text">
-              <span className="inline-block h-2.5 w-2.5 rounded-sm border" style={{ borderColor: TONE_COLOR[t], background: `color-mix(in srgb, ${TONE_COLOR[t]} 25%, transparent)` }} />
+              <svg width={26} height={22} viewBox="-20 -18 40 34" aria-hidden="true" className="shrink-0">
+                <SiteArt kind="components" size={32} tone={t} owner="state" rim={OWNER_COLOR.state} still />
+              </svg>
               {l}
             </div>
           ))}
