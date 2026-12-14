@@ -52,14 +52,15 @@ function lookFor(name: string): Look {
 }
 
 /** `faction` sets the plate's colour; officials outside the Committee (the Auditor-General) sit on a plain slate one. */
-export default function Portrait({ name, faction, size = 34 }: { name: string; faction?: FactionId; size?: number }) {
+/** Decorative by default, since the name is always written beside it; `labelled` names it for screen readers. */
+export default function Portrait({ name, faction, size = 34, labelled = false }: { name: string; faction?: FactionId; size?: number; labelled?: boolean }) {
   const look = lookFor(name);
   const skin = SKIN[hash(name + 's') % SKIN.length];
   const [t0, t1] = faction ? FACTION_TINT[faction] : ['#3a4454', '#171c25'];
   const id = `pt-${hash(name).toString(36)}`;
   const jacket = look.uniform ? '#3d4632' : '#23262d';
   return (
-    <svg width={size} height={size * (42 / 36)} viewBox="0 0 36 42" role="img" aria-label={`Portrait of ${name}`} className="shrink-0">
+    <svg width={size} height={size * (42 / 36)} viewBox="0 0 36 42" className="shrink-0" {...(labelled ? { role: 'img', 'aria-label': `Portrait of ${name}` } : { 'aria-hidden': true })}>
       <defs>
         <radialGradient id={`${id}-bg`} cx="50%" cy="35%" r="75%">
           <stop offset="0" stopColor={t0} />

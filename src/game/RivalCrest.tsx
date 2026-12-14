@@ -4,7 +4,7 @@
 /** The Vardan Directorate's crest, `size` pixels wide. */
 export default function RivalCrest({ size = 40 }: { size?: number }) {
   return (
-    <svg width={size} height={size * 1.15} viewBox="0 0 40 46" role="img" aria-label="Crest of the Vardan Directorate" className="shrink-0">
+    <svg width={size} height={size * 1.15} viewBox="0 0 40 46" aria-hidden="true" className="shrink-0">
       <defs>
         <linearGradient id="rival-crest-field" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#8e2a2a" />

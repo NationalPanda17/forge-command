@@ -179,7 +179,7 @@ export default function StrategyPanel({ state, act }: { state: SimState; act: (a
                 <span className="flex -space-x-1">
                   {MEMBERS[id].map((m) => (
                     <span key={m} title={m}>
-                      <Portrait name={m} faction={id} size={18} />
+                      <Portrait name={m} faction={id} size={18} labelled />
                     </span>
                   ))}
                 </span>

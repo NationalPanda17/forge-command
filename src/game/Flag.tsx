@@ -96,11 +96,11 @@ function generated(name: string): JSX.Element {
   );
 }
 
-/** A small 3:2 flag for the nation called `name`, `width` pixels wide. */
+/** A small 3:2 flag for the nation called `name`, `width` pixels wide. Decorative: the name is always written beside it. */
 export default function Flag({ name, width = 24 }: { name: string; width?: number }) {
   const draw = NAMED[name];
   return (
-    <svg width={width} height={(width * 2) / 3} viewBox="0 0 30 20" role="img" aria-label={`Flag of ${name}`} className="shrink-0">
+    <svg width={width} height={(width * 2) / 3} viewBox="0 0 30 20" aria-hidden="true" className="shrink-0">
       {draw ? draw() : generated(name)}
       <rect x={0.25} y={0.25} width={29.5} height={19.5} fill="none" stroke="rgba(0,0,0,0.5)" strokeWidth={0.5} />
       <rect width={30} height={7} fill="rgba(255,255,255,0.06)" />
