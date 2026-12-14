@@ -9,6 +9,8 @@ import type { PanelId } from './nav';
 import type { Tip } from './Tips';
 import { dateLabel } from './useSim';
 import { tr } from '../sim/worldgen';
+import { Icon, type IconName } from '../ui/icons';
+import type { EventKind } from './events';
 
 type Filter = 'all' | InboxKind | 'everything';
 const FILTERS: { id: Filter; label: string }[] = [
@@ -20,7 +22,28 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: 'everything', label: 'Everything' },
 ];
 
-const TONE_DOT: Record<InboxItem['tone'], string> = { bad: 'bg-ops-red', warn: 'bg-ops-amber', good: 'bg-ops-green', info: 'bg-ops-cyan' };
+const TONE_TILE: Record<InboxItem['tone'], string> = {
+  bad: 'border-ops-red/50 bg-ops-red/10 text-ops-red',
+  warn: 'border-ops-amber/50 bg-ops-amber/10 text-ops-amber',
+  good: 'border-ops-green/50 bg-ops-green/10 text-ops-green',
+  info: 'border-ops-cyan/50 bg-ops-cyan/10 text-ops-cyan',
+};
+
+/** An icon for each kind of event (21.0), so the log can be scanned by eye; the tone still colours the tile. */
+const EVENT_ICON: Record<EventKind | 'decision-card' | 'note', IconName> = {
+  decision: 'report',
+  'decision-card': 'report',
+  note: 'flask',
+  crisis: 'alert',
+  rival: 'crosshair',
+  security: 'lock',
+  labour: 'people',
+  power: 'bolt',
+  disruption: 'truck',
+  money: 'coin',
+  good: 'check',
+  other: 'shield',
+};
 
 export default function InboxPanel({
   state,
@@ -65,7 +88,9 @@ export default function InboxPanel({
                 onClick={() => open(i)}
                 className={`grid w-full grid-cols-[auto_minmax(0,1fr)] items-start gap-2 rounded border p-2 text-left hover:border-ops-dim ${i.unread ? 'border-ops-cyan/40 bg-ops-cyan/5' : 'border-ops-line/60'}`}
               >
-                <span className={`mt-1 inline-block h-2 w-2 rounded-full ${TONE_DOT[i.tone]}`} aria-hidden="true" />
+                <span className={`mt-0.5 grid h-6 w-6 place-items-center rounded-sm border ${TONE_TILE[i.tone]}`} aria-hidden="true">
+                  <Icon name={EVENT_ICON[i.event ?? (i.kind === 'note' ? 'note' : 'decision-card')]} size={13} />
+                </span>
                 <span className="min-w-0">
                   <span className="flex flex-wrap justify-between gap-x-2 text-[10px] text-ops-dim">
                     <span>

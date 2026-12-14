@@ -61,7 +61,8 @@ export const REQUESTS: Record<RequestLevel, { label: string; change: number; det
   bold: { label: 'Ask for 15% more', change: 0.15, detail: 'A gamble: failure costs budget and confidence.' },
 };
 
-const MEMBERS: Record<FactionId, string[]> = {
+/** The Committee's members by faction: they ask the hearing's questions, and the UI draws their portraits. */
+export const MEMBERS: Record<FactionId, string[]> = {
   hawks: ['Gen. (ret.) Ada Morrow', 'Col. (ret.) Pell Hasting'],
   treasury: ['Lionel Crane', 'Margit Sallow'],
   regions: ['Tamsin Rook', 'Owain Dell'],

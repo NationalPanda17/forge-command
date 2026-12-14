@@ -53,7 +53,8 @@ export default function StaffPanel({ state, act, onSite }: { state: SimState; ac
               ))}
             </ul>
           </section>
-          <section className="grid gap-3 sm:grid-cols-2">
+          {/* One column: the four stances need the panel's full width at 1100px. */}
+          <section className="grid gap-3">
             <label className="block min-w-0">
               <span className="label mb-1 block">Reserve: never spend below</span>
               <span className="flex items-center gap-2">

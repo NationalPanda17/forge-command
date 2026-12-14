@@ -418,12 +418,18 @@ function clearOf(x: number, y: number, siteGap: number, cityGap: number): boolea
   return true;
 }
 
-function buildTrees(): { canopy: string; shade: string; count: number } {
+/**
+ * Woods as clumps (21.0 map art brief, section 2): each spot is three to five overlapping crowns, drawn as three merged
+ * paths: a shadow offset to the south-east, the canopy, and smaller highlights offset to the north-west (the light).
+ */
+function buildTrees(): { canopy: string; shade: string; light: string; count: number } {
   const rng = mulberry32(mix(4242));
-  const step = 3.1;
+  const step = 3.4;
   let canopy = '';
   let shade = '';
+  let light = '';
   let count = 0;
+  const circle = (x: number, y: number, r: number) => `M${f1(x - r)} ${f1(y)}a${f1(r)} ${f1(r)} 0 1 0 ${f1(r * 2)} 0a${f1(r)} ${f1(r)} 0 1 0 ${f1(-r * 2)} 0`;
   for (let y = FRAME.y0; y < FRAME.y1; y += step) {
     for (let x = FRAME.x0; x < 905; x += step) {
       const jx = x + (rng() - 0.5) * step * 0.9;
@@ -432,19 +438,30 @@ function buildTrees(): { canopy: string; shade: string; count: number } {
       const r = rng();
       if (d < 0.5 || r > (d - 0.45) * 2.2) continue;
       if (!onLand(jx, jy) || elev(jx, jy) > 0.82 || !clearOf(jx, jy, 5, 1.5)) continue;
-      const rr = 1.05 + rng() * 0.5;
-      canopy += `M${f1(jx - rr)} ${f1(jy)}a${f1(rr)} ${f1(rr)} 0 1 0 ${f1(rr * 2)} 0a${f1(rr)} ${f1(rr)} 0 1 0 ${f1(-rr * 2)} 0`;
-      shade += `M${f1(jx + 0.25)} ${f1(jy + rr * 0.9)}h${f1(rr * 0.9)}`;
+      const n = 3 + Math.floor(rng() * 3);
+      for (let k = 0; k < n; k++) {
+        const cx = jx + (rng() - 0.5) * 2.4;
+        const cy = jy + (rng() - 0.5) * 2.0;
+        const rr = 0.6 + rng() * 1.0;
+        canopy += circle(cx, cy, rr);
+        shade += circle(cx + 0.5, cy + 0.5, rr);
+        if (rr > 0.9) light += circle(cx - 0.3, cy - 0.3, rr * 0.45);
+      }
       count++;
     }
   }
-  return { canopy, shade, count };
+  return { canopy, shade, light, count };
 }
 
-function buildFields(): string[] {
+/**
+ * Farmland (21.0 map art brief, section 2): a patchwork of parcels in five tints (pasture, grass, stubble, fallow,
+ * young crop), and one path of hedgerows round them. Lowland only, away from forest and towns.
+ */
+function buildFields(): { tints: string[]; hedges: string } {
   const rng = mulberry32(mix(9191));
-  const out = ['', '', ''];
-  const cell = 8.5;
+  const out = ['', '', '', '', ''];
+  let hedges = '';
+  const cell = 6.5;
   const th = 0.21;
   const cs = Math.cos(th);
   const sn = Math.sin(th);
@@ -460,8 +477,8 @@ function buildFields(): string[] {
       const vertical = rng() < 0.5;
       for (let k = 0; k < split; k++) {
         if (rng() < 0.22) continue;
-        const cls = Math.floor(rng() * 3);
-        const g = 0.55;
+        const cls = Math.floor(rng() * 5);
+        const g = 0.35;
         let u0 = u + g;
         let u1 = u + cell - g;
         let v0 = v + g;
@@ -477,11 +494,59 @@ function buildFields(): string[] {
         const b = rot(u1, v0);
         const c = rot(u1, v1);
         const d = rot(u0, v1);
-        out[cls] += `M${f1(a[0])} ${f1(a[1])}L${f1(b[0])} ${f1(b[1])}L${f1(c[0])} ${f1(c[1])}L${f1(d[0])} ${f1(d[1])}Z`;
+        const quad = `M${f1(a[0])} ${f1(a[1])}L${f1(b[0])} ${f1(b[1])}L${f1(c[0])} ${f1(c[1])}L${f1(d[0])} ${f1(d[1])}Z`;
+        out[cls] += quad;
+        hedges += quad;
       }
     }
   }
-  return out;
+  return { tints: out, hedges };
+}
+
+// ---------- Peaks ----------
+
+/**
+ * Peak symbols (21.0 map art brief, section 2): on high ground, about every 7 km, the highest point of each cell gets
+ * a small mountain (above 0.5, its height by elevation) or a low broad hill (0.3 to 0.5), lit on the west face and shaded on the east (the light is from
+ * the north-west). They stand apart so the ranges read as mountains even without the hillshade.
+ */
+function buildPeaks(): { lit: string; shade: string } {
+  const rng = mulberry32(mix(5151));
+  // Symbols, not to scale: a mountain stands 3 to 5 km tall so it reads at a region's zoom.
+  const cell = 7;
+  let lit = '';
+  let shade = '';
+  for (let y = FRAME.y0; y < FRAME.y1; y += cell) {
+    for (let x = FRAME.x0; x < FRAME.x1; x += cell) {
+      // The highest of a few samples in the cell.
+      let bx = 0;
+      let by = 0;
+      let bh = -1;
+      for (let k = 0; k < 5; k++) {
+        const px = x + rng() * cell;
+        const py = y + rng() * cell;
+        const h = elev(px, py);
+        if (h > bh) [bx, by, bh] = [px, py, h];
+      }
+      if (bh < 0.3 || !onLand(bx, by) || !clearOf(bx, by, 8, 3)) continue;
+      // Hills (0.3 to 0.5) are low and broad, and only every other one; mountains rise with the ground.
+      const hill = bh < 0.5;
+      if (hill && rng() < 0.45) continue;
+      const tall = hill ? 1.8 + rng() * 0.6 : 3 + Math.min(1, (bh - 0.5) / 0.5) * 2 + rng() * 0.5;
+      const w = tall * (hill ? 1.6 : 0.8);
+      const mid = bx + w * (0.1 + rng() * 0.15);
+      const top = `${f1(bx)} ${f1(by - tall)}`;
+      if (hill) {
+        // A rounded mound: each face a curve from the top down to the foot.
+        lit += `M${top}Q${f1(bx - w * 0.55)} ${f1(by - tall)} ${f1(bx - w)} ${f1(by)}L${f1(mid)} ${f1(by)}Z`;
+        shade += `M${top}Q${f1(bx + w * 0.55)} ${f1(by - tall)} ${f1(bx + w)} ${f1(by)}L${f1(mid)} ${f1(by)}Z`;
+      } else {
+        lit += `M${top}L${f1(bx - w)} ${f1(by)}L${f1(mid)} ${f1(by)}Z`;
+        shade += `M${top}L${f1(mid)} ${f1(by)}L${f1(bx + w)} ${f1(by)}Z`;
+      }
+    }
+  }
+  return { lit, shade };
 }
 
 // ---------- Contours ----------
@@ -538,9 +603,11 @@ export interface Geography {
   vardan: string;
   border: string;
   contours: string[];
-  trees: { canopy: string; shade: string; count: number };
-  fields: string[];
+  trees: { canopy: string; shade: string; light: string; count: number };
+  fields: { tints: string[]; hedges: string };
   graticule: string;
+  /** Peak symbols on the high ground: the lit (west) faces and the shaded (east) faces, one path each. */
+  peaks: { lit: string; shade: string };
 }
 
 let geoCache: Geography | null = null;
@@ -558,11 +625,12 @@ export function geography(): Geography {
     trees: buildTrees(),
     fields: buildFields(),
     graticule: grat,
+    peaks: buildPeaks(),
   };
   return geoCache;
 }
 
-/** Hillshaded, tinted relief as a PNG data URL, 1 px per km over the frame. Built in slices so it never blocks for long. */
+/** Hillshaded, tinted relief as a PNG (blob) URL, 2 px per km over the frame. Built in slices so it never blocks for long. */
 let reliefCache: string | null = null;
 let reliefJob: Promise<string | null> | null = null;
 export const cachedRelief = () => reliefCache;
@@ -576,8 +644,10 @@ export function reliefImage(): Promise<string | null> {
 }
 
 async function buildRelief(): Promise<string | null> {
-  const w = Math.round(FRAME_W);
-  const hgt = Math.round(FRAME_H);
+  // Two pixels per km (21.0), so the land stays sharp when zoomed in; built in slices, off the critical path.
+  const R = 2;
+  const w = Math.round(FRAME_W * R);
+  const hgt = Math.round(FRAME_H * R);
   const cv = document.createElement('canvas');
   cv.width = w;
   cv.height = hgt;
@@ -589,7 +659,7 @@ async function buildRelief(): Promise<string | null> {
   const z = new Float32Array(W * H);
   let t = performance.now();
   for (let j = 0; j < H; j++) {
-    for (let i = 0; i < W; i++) z[j * W + i] = elev(FRAME.x0 + i - pad, FRAME.y0 + j - pad);
+    for (let i = 0; i < W; i++) z[j * W + i] = elev(FRAME.x0 + (i - pad) / R, FRAME.y0 + (j - pad) / R);
     if (performance.now() - t > 12) {
       await new Promise((r) => setTimeout(r, 0));
       t = performance.now();
@@ -601,11 +671,16 @@ async function buildRelief(): Promise<string | null> {
   const lx = L[0] / ln;
   const ly = L[1] / ln;
   const lz = L[2] / ln;
-  const zf = 26;
+  const zf = 26 * R;
+  // The land by height (21.0 map art brief): lowland #16262A, rolling #1C2A2B, upland #25292A, high #2E3033, peaks #3A3D41.
   const stops: [number, number, number, number][] = [
-    [0, 17, 33, 36], [0.18, 21, 38, 40], [0.32, 28, 42, 44], [0.5, 40, 50, 52], [0.75, 56, 62, 66], [1.1, 82, 86, 92],
+    [0, 22, 38, 42], [0.18, 28, 42, 43], [0.36, 37, 41, 42], [0.6, 46, 48, 51], [0.85, 58, 61, 65], [1.15, 84, 88, 94],
   ];
   for (let j = 0; j < hgt; j++) {
+    if (performance.now() - t > 12) {
+      await new Promise((r) => setTimeout(r, 0));
+      t = performance.now();
+    }
     for (let i = 0; i < w; i++) {
       const k = (j + pad) * W + (i + pad);
       const hv = z[k];
@@ -627,7 +702,9 @@ async function buildRelief(): Promise<string | null> {
     }
   }
   ctx.putImageData(img, 0, 0);
-  return cv.toDataURL('image/png');
+  // A blob URL rather than a data URL: encoding happens off the main thread and the string stays small.
+  const blob = await new Promise<Blob | null>((res) => cv.toBlob(res, 'image/png'));
+  return blob ? URL.createObjectURL(blob) : cv.toDataURL('image/png');
 }
 
 // ---------- Transport geometry ----------

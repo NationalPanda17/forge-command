@@ -7,7 +7,7 @@ import { validate, type SimAction } from '../sim/actions';
 import { APPRENTICE_COST, MAX_SAFETY, moraleTarget, safetyCost } from '../sim/people';
 import { CLEARANCE_NAME, MAX_CLEARANCE, security, vetCost } from '../sim/security';
 import { townOf } from '../sim/towns';
-import { crewNeed, processRate } from '../sim/selectors';
+import { crewNeed, inputDays, processRate } from '../sim/selectors';
 import type { SimState } from '../sim/types';
 import { MATERIALS, RECIPES, type MaterialId } from '../sim/world';
 import { Bar, Btn, Segmented } from '../ui/kit';
@@ -68,10 +68,10 @@ export default function PlantView({ state, siteId, act }: { state: SimState; sit
               <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.9fr)]">
                 <ul className="min-w-0 space-y-0.5 text-[10px]">
                   {inputs.map((m) => {
-                    const days = (site.stock[m] ?? 0) / Math.max(1e-9, (rate / (1 - rec.scrap)) * (rec.inputs[m] ?? 0));
+                    const days = inputDays(site.stock[m] ?? 0, rate, rec.inputs[m] ?? 0, rec.scrap);
                     return (
                       <li key={m} className={`truncate ${p.lastLimit === m ? 'text-ops-red' : days < 5 ? 'text-ops-amber' : 'text-ops-dim'}`}>
-                        {MATERIALS[m].name} · {Number.isFinite(days) ? `${Math.round(days)}d` : '—'}
+                        {MATERIALS[m].name} · {Number.isFinite(days) ? `${days >= 99 ? '99+' : days}d` : '—'}
                       </li>
                     );
                   })}

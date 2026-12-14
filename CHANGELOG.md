@@ -1,5 +1,77 @@
 # Changelog
 
+## 21.0.0: a game you can see (studio review Phase 1)
+
+- **Sites are drawn as buildings.** Every kind of site has its own small building:
+  - arsenal halls with chimneys;
+  - refinery tanks and a column;
+  - a mine headframe and spoil heap;
+  - port cranes and containers;
+  - an airfield runway and hangar;
+  - and the rest of the kinds.
+
+  Working plants smoke. The pad under a building shows its owner, as before.
+- **Light means strain.** Colour on the map now marks only what needs you:
+  - a site that is short of something shows an amber light;
+  - a site that is down glows red;
+  - an idle site fades;
+  - a site running well is quiet.
+
+  Vehicles, roads and freight flows are in natural colours, so amber and red stand out.
+- **Towns are places.** Each town is a cluster of buildings and streets, sized by its population, with a civic
+  building in the capital.
+- **Vehicles look like what they are:** trains with wagons, lorries, cargo ships and transport aircraft. They grow
+  when you zoom in.
+- **The map key** shows the buildings and the new status lights.
+- **The advisor's steps are pinned on the map.** Its first three steps that concern a site show as amber numbered
+  pins, and the Home cards carry the same numbers.
+- **The advisor answers the Committee's ask.** The round the Committee asked you to raise stays on the advisor's list
+  until it reaches the asked level, and the card says what was asked.
+- **Town windows light up** when the Night layer is on.
+- **New lines light up:** when a rail, road or sea link opens or is upgraded, a bright line draws along it and fades.
+- **Struck sites burn:** a damaged site shows a scorch mark, flames and black smoke, apart from a site that is only down.
+- **Engineering programme, grouped:** answers to the rival first (marked red when the weapon is already in the field), then new production lines, then better plants and parts; finished projects go last.
+- **Key staff as cards:** each role is a card with the holder's portrait, skill and what they bring, a clear Let go button, and the candidates below with their faces.
+- **The log has icons:** each entry shows its kind (the rival, strikes, money, power, sabotage, good news…) as an icon on a tile in its tone.
+- **A painted map:** the land is shaded by height, the sea by depth, and the lowlands are farmland with hedgerows. Woods are shaded clumps, and the grid stays on the sea.
+- **Hills and mountains** carry peak symbols from a region's zoom, lit from the north-west, so the ranges read as mountains.
+- **Site markers** stand on a lit gravel plate and cast a shadow. Their windows and construction cranes are now steel and pale blue, so the only warm light on a marker means strain.
+- **Towns as places:** blocks between streets, a square with a civic building, ring roads, and industrial sheds on a city's edge.
+- **Close in, sites are places:** each plant sits in a fenced yard of its kind (magazines, tank farms, spoil heaps and a pond, a quay, a runway, warehouses and sidings). Roads show asphalt and a centre line, and rail shows sleepers and two rails.
+- **Ice on the lanes:** in winter, with the Weather layer on, the northern sea lanes the ice slows carry pale floes along them.
+- **Hover cards** show the site's building, and a foreign supplier's flag.
+- **Construction sites:** a plant being built stands under scaffolding with a tower crane, instead of looking idle.
+- **Big moments look the part:**
+  - The Newspaper is a printed page: cream newsprint, a serif masthead, column rules and a drop cap.
+  - The site panel shows the site's own building.
+  - The term report strikes your grade as a medal: gold, silver or bronze, or cracked iron for an F.
+  - Committee members at the hearing have portrait plates on their faction's colour.
+  - The Auditor-General, plant managers and union leaders have portraits too.
+  - The Intel tab opens with the rival's crest, its name and how far its programme has come.
+  - Allies and supplier nations fly flags of their own in the Allies tab, every one fictional.
+  - The Industry tab's plots show the map's drawing of what stands on them.
+- **Sound:**
+  - An original four-note signature plays at big moments and at the end of a term. It turns minor if you are
+    dismissed.
+  - Giving an order stamps, and a refused order knocks.
+  - Struck notes vary slightly, so they never repeat exactly.
+  - Effects ring in a generated room, a short reverb made at start-up.
+  - Selecting a site plays the sound of its kind: a hammer at a steelworks, steam at a refinery, a horn at a port.
+- **Clearer panels:**
+  - Home shows each number's trend and monthly change; the header keeps the numbers themselves.
+  - The Board tab is now **Decisions**, and Courier is now **Newspaper**. The command palette still finds the old
+    names.
+  - Panel reading text is half a step larger.
+- **Fixed:**
+  - A monthly change that rounds to zero no longer shows a red down arrow.
+  - Days of a part in stock show one number on every screen (the Site tab ignored scrap and showed 0d where the plant
+    floor showed 1d).
+  - The map's scale and north arrow no longer cover sites in the corners (the Skerry Isles, or an off-map supplier at
+    1100px). The plate takes the first clear spot, or steps aside.
+  - The Staff tab's four stance buttons no longer run past the panel's edge at 1100px.
+- **Faster map:** vehicles move without redrawing the map, and at most 160 are drawn at once. `scripts/frame-budget.ts`
+  measures frame times at 8x.
+
 ## 20.7.1: design pass results
 
 - **The design pass is complete.** `docs/design-pass.md` now ends with Phase 5:

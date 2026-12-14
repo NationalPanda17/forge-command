@@ -42,7 +42,8 @@ export function legCapFactor(s: SimState, from: string, to: string, mode: string
   return cyber * weatherFactor(s, from, to, mode) * (mode === 'sea' ? seaFactor(s) : 1);
 }
 
-function weatherFactor(s: SimState, from: string, to: string, mode: string): number {
+/** How much of a leg's tonnage the season alone allows (1 = no effect). Exported for the map's ice on sea lanes. */
+export function weatherFactor(s: SimState, from: string, to: string, mode: string): number {
   if (s.settings && !s.settings.seasons) return 1;
   const season = seasonOf(s.day);
   const m = monthOfYear(s.day);

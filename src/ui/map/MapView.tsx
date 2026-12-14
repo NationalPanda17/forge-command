@@ -5,13 +5,18 @@ import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, 
 import { CITIES, REGIONS, ROUTE_KEY, SITES, SITE_BY_ID, type RegionId, type SiteDef, type SiteKind } from '../../sim/world';
 import * as G from './geo';
 import { countryTitle, onWorldChange } from '../../sim/worldgen';
-import { KIND_LABEL, SITE_KINDS, SiteIcon, SiteIconSvg } from './icons';
+import { KIND_LABEL, SITE_KINDS } from './icons';
 import { FONT_BODY, FONT_HEAD, FONT_MONO, SITE_FONT, SITE_SUB_FONT, SITE_SUB_GAP, EXIT_FIRST_GAP, EXIT_LINE_GAP, cityDot, citySize, clashes, kindLine, layoutMap, markerAt, markerPx, resetTextWidths, smallTextBox, spreadMarkers, uiScale, type Box, type ExitGroup, type Layout, type Placed } from './layout';
+import { SiteArt, SiteArtDefs } from './siteArt';
+import { TownsLayer } from './towns';
+import { CompoundsLayer } from './compounds';
 
 // ---------- Public types ----------
 
 export interface MapMarker {
-  tone?: 'ok' | 'warn' | 'bad' | 'idle';
+  tone?: 'ok' | 'warn' | 'bad' | 'idle' | 'build';
+  /** The site was struck and is burning. */
+  damaged?: boolean;
   badge?: string;
   pulse?: boolean;
   /** Not drawn at all. */
@@ -21,7 +26,9 @@ export interface MapMarker {
   name?: string;
 }
 /** What a site's badge means, for screen readers. */
-const BADGE_WORDS: Record<string, string> = { '?': 'not qualified', '!': 'rounds to retire', CP: 'chokepoint' };
+const BADGE_WORDS: Record<string, string> = { '?': 'not qualified', '!': 'rounds to retire', CP: 'chokepoint', '1': 'advice step 1', '2': 'advice step 2', '3': 'advice step 3' };
+/** A badge that is a number is one of the advisor's steps (21.0): drawn in command amber, not the site's status colour. */
+const isPin = (b: string) => /^[0-9]$/.test(b);
 export interface MapShipment {
   id: number;
   /** Site ids along the way. */
@@ -56,6 +63,8 @@ export interface MapViewProps {
   markers: Record<string, MapMarker>;
   shipments: MapShipment[];
   routeUse?: Record<string, number>; // ROUTE_KEY -> 0..1 utilisation, tint routes that are busy
+  /** Sea lanes the season slows (ROUTE_KEYs): drawn with ice along them when the Weather layer is on. */
+  iced?: string[];
   crisisRegion?: RegionId | null; // glow the region in red
   selected: string | null;
   onSelect: (siteId: string | null) => void;
@@ -86,15 +95,22 @@ export const DEFAULT_LAYERS: MapLayers = { terrain: true, labels: true, rail: tr
 const ops = (v: string, a?: number) => (a === undefined ? `rgb(var(--ops-${v}))` : `rgb(var(--ops-${v}) / ${a})`);
 
 const SEA = '#07111f';
-const LAND = '#14232b';
+const LAND = '#16262A';
+/** Farmland tints (21.0 map art brief): pasture, grass, stubble, fallow, young crop. Translucent over the relief. */
+const FIELD_TINTS = ['rgba(48, 76, 56, 0.5)', 'rgba(62, 74, 46, 0.45)', 'rgba(84, 78, 58, 0.38)', 'rgba(56, 54, 50, 0.42)', 'rgba(44, 72, 58, 0.45)'];
 const COAST = 'rgba(132, 204, 236, 0.6)';
 const WATER = '#12304c';
-const RIVER = 'rgba(96, 178, 226, 0.8)';
+const RIVER = 'rgba(95, 166, 210, 0.85)';
 const RAIL = 'rgba(176, 194, 218, 0.9)';
-const ROAD = 'rgba(222, 196, 142, 0.85)';
+// Roads in warm asphalt grey (21.0): the old tan read as amber, which is kept for command and strain.
+const ROAD = 'rgba(196, 189, 174, 0.8)';
 
-export const MODE_COLOR: Record<string, string> = { rail: ops('amber'), road: ops('text'), sea: ops('cyan'), air: ops('violet') };
-const TONE_COLOR: Record<NonNullable<MapMarker['tone']>, string> = { ok: ops('green'), warn: ops('amber'), bad: ops('red'), idle: ops('dim') };
+/** Vehicles in natural liveries (21.0): steel trains, cream lorries, grey-blue ships, pale aircraft. Not amber, which
+ * means command and strain. */
+export const MODE_COLOR: Record<string, string> = { rail: '#d3dae4', road: '#e6ddc8', sea: '#a9c7dc', air: '#d6cdf0' };
+/** Freight flows when zoomed out: one neutral warm grey for every mode (the dash pattern tells them apart). */
+const FLOW_COLOR = 'rgba(214, 206, 190, 0.8)';
+const TONE_COLOR: Record<NonNullable<MapMarker['tone']>, string> = { ok: ops('green'), warn: ops('amber'), bad: ops('red'), idle: ops('dim'), build: ops('dim') };
 const OWNER_COLOR: Record<SiteDef['owner'], string> = { state: ops('cyan'), private: ops('text'), foreign: ops('violet') };
 // Regions have muted hues of their own: amber, green and red are for command and status, never for territory.
 const REGION_COLOR: Record<RegionId, string> = { north: '#86a2c8', coast: '#72b2b4', east: '#bfa07c', isles: '#a497c6', central: '#93a6b8' };
@@ -155,6 +171,7 @@ const lodOf = (S: number) => (S < 1.6 ? 0 : S < 3 ? 1 : S < 6 ? 2 : 3);
 const LOD_CSS = `
 .fcm[data-lod="0"] .l1,.fcm[data-lod="0"] .l2,.fcm[data-lod="0"] .l3,.fcm[data-lod="1"] .l2,.fcm[data-lod="1"] .l3,.fcm[data-lod="2"] .l3{display:none}
 .fcm:not([data-lod="0"]) .l0only{display:none}
+.fcm[data-lod="3"] .lt3{display:none}
 @keyframes fcm-pulse{from{transform:scale(1);opacity:.9}to{transform:scale(2.4);opacity:0}}
 .fcm-pulse{transform-box:fill-box;transform-origin:center;animation:fcm-pulse 1.6s ease-out infinite}
 @keyframes fcm-crisis{0%,100%{opacity:.5}50%{opacity:1}}
@@ -168,8 +185,21 @@ const LOD_CSS = `
 @keyframes fcm-flow{to{stroke-dashoffset:-18}}
 .fcm-flow{animation:fcm-flow 1.4s linear infinite}
 .fcm-marker:hover .fcm-mbody{stroke-width:2.2}
-.fc-paused .fcm-flow,.fc-paused .fcm-build,.fc-paused .fcm-pulse{animation-play-state:paused}
-@media (prefers-reduced-motion:reduce){.fcm-pulse,.fcm-crisis,.fcm-build,.fcm-flow{animation:none}.fcm-ripple{display:none}}
+@keyframes fcm-puff{0%{transform:translate(0,0) scale(0.6);opacity:0}25%{opacity:.8}100%{transform:translate(2.5px,-7px) scale(1.6);opacity:0}}
+.fcm-puff{transform-box:fill-box;transform-origin:center;animation:fcm-puff 2.6s ease-out infinite}
+.fcm-puff2{animation-delay:1.3s}
+@keyframes fcm-flame{0%,100%{transform:scaleY(1)}50%{transform:scaleY(0.78)}}
+.fcm-flame{transform-box:fill-box;transform-origin:bottom;animation:fcm-flame .9s ease-in-out infinite}
+.fc-paused .fcm-puff,.fc-paused .fcm-flame{animation-play-state:paused}
+.fcm[data-lod="0"] .fcm-puff,.fcm[data-lod="1"] .fcm-puff{animation:none;opacity:.55;transform:translate(1px,-3px)}
+.fcm[data-lod="0"] .fcm-puff2,.fcm[data-lod="1"] .fcm-puff2{display:none}
+html.rm .fcm-puffs{display:none}
+.fc-paused .fcm-flow,.fc-paused .fcm-build,.fc-paused .fcm-pulse,.fc-paused .fcm-open,.fc-paused .fcm-open-glow{animation-play-state:paused}
+@keyframes fcm-open{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.fcm-open{animation:fcm-open 1.6s ease-out both,fcm-open-fade 6s ease-in both}
+@keyframes fcm-open-fade{0%,55%{opacity:1}100%{opacity:0}}
+.fcm-open-glow{animation:fcm-open-fade 6s ease-in both}
+@media (prefers-reduced-motion:reduce){.fcm-pulse,.fcm-crisis,.fcm-build,.fcm-flow,.fcm-flame,.fcm-open,.fcm-open-glow{animation:none}.fcm-ripple,.fcm-puffs{display:none}}
 `;
 
 // ---------- Static layers ----------
@@ -179,6 +209,7 @@ const Defs = memo(function Defs({ uid }: { uid: string }) {
   return (
     <defs>
       {/* The face of a site counter: steel lit from above (one map at a time, so a fixed id is safe). */}
+      <SiteArtDefs />
       <linearGradient id="fc-plate" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stopColor="#24324a" />
         <stop offset="0.55" stopColor="#111a2a" />
@@ -190,6 +221,9 @@ const Defs = memo(function Defs({ uid }: { uid: string }) {
       <clipPath id={`${uid}-land`}>
         <path d={geo.land} />
       </clipPath>
+      <clipPath id={`${uid}-lakes`}>
+        <path d={G.LAKES.map((l) => l.d).join('')} />
+      </clipPath>
       {(Object.keys(G.REGION_RINGS) as RegionId[]).map((r) => (
         <clipPath key={r} id={`${uid}-reg-${r}`}>
           <path d={G.ringPath(G.REGION_RINGS[r])} />
@@ -197,9 +231,6 @@ const Defs = memo(function Defs({ uid }: { uid: string }) {
       ))}
       <pattern id={`${uid}-hatch`} width={5} height={5} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
         <line x1={0} y1={0} x2={0} y2={5} stroke="rgba(242, 84, 91, 0.2)" strokeWidth={0.6} />
-      </pattern>
-      <pattern id={`${uid}-streets`} width={1.3} height={1.3} patternUnits="userSpaceOnUse" patternTransform="rotate(14)">
-        <path d="M0 0H1.3M0 0V1.3" stroke="rgba(201, 216, 236, 0.32)" strokeWidth={0.12} fill="none" />
       </pattern>
       <pattern id={`${uid}-danger`} width={3} height={3} patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
         <line x1={0} y1={0} x2={0} y2={3} stroke="rgba(242, 84, 91, 0.22)" strokeWidth={0.35} />
@@ -241,17 +272,14 @@ const StaticGeo = memo(function StaticGeo({ uid, terrain, relief }: { uid: strin
   const geo = G.geography();
   const urban = G.URBAN.map((u) => u.d).join('');
   const lakes = G.LAKES.map((l) => l.d).join('');
+  // The sea by depth (21.0 map art brief): deep, slope and shelf as fills, with one line at the shelf's edge.
   const bands: [number, string][] = [
-    [70, '#081525'],
-    [46, '#0a192b'],
-    [31, 'rgba(56, 214, 245, 0.10)'],
-    [30, '#0b1d31'],
-    [19, 'rgba(56, 214, 245, 0.12)'],
-    [18, '#0d2238'],
-    [9.8, 'rgba(56, 214, 245, 0.14)'],
-    [9, '#0f2840'],
-    [4.2, 'rgba(56, 214, 245, 0.16)'],
-    [3.6, '#112e48'],
+    [70, '#091426'],
+    [46, '#0B1D31'],
+    [30, '#0d2338'],
+    [19, 'rgba(44, 94, 126, 0.35)'],
+    [18, '#0F2A40'],
+    [9, '#112f47'],
   ];
   return (
     <g>
@@ -261,20 +289,33 @@ const StaticGeo = memo(function StaticGeo({ uid, terrain, relief }: { uid: strin
           <path key={i} d={geo.land} stroke={c} strokeWidth={w} />
         ))}
       </g>
+      {/* The grid, on the sea only (21.0): the land covers it, so the land reads as ground and not as a chart. */}
+      <path d={geo.graticule} fill="none" stroke="rgba(56, 214, 245, 0.06)" strokeWidth={1} style={nss} />
+      {/* Surf (21.0): a broken pale line just off the coast; the land covers its inner half. */}
+      <path className="l1" d={geo.land} fill="none" stroke="rgba(191, 217, 230, 0.22)" strokeWidth={3.2} strokeDasharray="6 3" strokeLinejoin="round" />
       <path d={geo.land} fill={LAND} />
       {terrain && relief && (
         <image href={relief} x={G.FRAME.x0} y={G.FRAME.y0} width={G.FRAME_W} height={G.FRAME_H} preserveAspectRatio="none" clipPath={`url(#${uid}-land)`} opacity={0.95} />
       )}
       {terrain && (
         <g clipPath={`url(#${uid}-land)`}>
-          <path d={geo.fields[0]} fill="rgba(150, 170, 110, 0.055)" />
-          <path d={geo.fields[1]} fill="rgba(190, 170, 110, 0.045)" />
-          <path d={geo.fields[2]} fill="rgba(110, 160, 130, 0.06)" />
+          {/* Farmland (21.0): pasture, grass, stubble, fallow and young crop, hedged from a region's zoom. */}
+          {FIELD_TINTS.map((c, i) => (
+            <path key={i} d={geo.fields.tints[i]} fill={c} />
+          ))}
+          <path className="l1" d={geo.fields.hedges} fill="none" stroke="rgba(12, 23, 19, 0.55)" strokeWidth={0.5} style={nss} />
           {geo.contours.map((d, i) => (
             <path key={i} d={d} className={i % 2 ? 'l1' : undefined} fill="none" stroke={i % 2 ? 'rgba(210, 220, 230, 0.08)' : 'rgba(220, 225, 235, 0.15)'} strokeWidth={i % 2 ? 0.6 : 0.85} style={nss} />
           ))}
-          <path d={geo.trees.shade} stroke="rgba(0, 8, 6, 0.35)" strokeWidth={0.6} fill="none" className="l1" />
-          <path d={geo.trees.canopy} fill="rgba(58, 128, 92, 0.42)" stroke="rgba(110, 190, 140, 0.18)" strokeWidth={0.18} />
+          {/* Peaks on the high ground (21.0), from a region's zoom: lit west faces, shaded east faces. */}
+          <g className="l1">
+            <path d={geo.peaks.shade} fill="rgba(10, 14, 19, 0.5)" />
+            <path d={geo.peaks.lit} fill="rgba(150, 160, 172, 0.3)" />
+          </g>
+          {/* Woods as clumps (21.0): shadow to the south-east, the canopy, highlights to the north-west. */}
+          <path className="l1" d={geo.trees.shade} fill="rgba(8, 19, 14, 0.6)" />
+          <path d={geo.trees.canopy} fill="#25483A" />
+          <path className="l1" d={geo.trees.light} fill="rgba(62, 106, 82, 0.8)" />
         </g>
       )}
       {/* Vardan Directorate */}
@@ -283,10 +324,17 @@ const StaticGeo = memo(function StaticGeo({ uid, terrain, relief }: { uid: strin
         <path d={geo.vardan} fill={`url(#${uid}-hatch)`} />
       </g>
       {/* Water */}
-      <path d={lakes} fill={WATER} stroke={COAST} strokeWidth={0.7} style={nss} />
-      <g clipPath={`url(#${uid}-land)`} fill="none" strokeLinecap="round" strokeLinejoin="round" stroke={RIVER}>
+      {/* Lakes (21.0): the water, a lighter shallow band inside the shore, then the shore line. */}
+      <path d={lakes} fill={WATER} />
+      <path d={lakes} fill="none" stroke="rgba(42, 88, 120, 0.5)" strokeWidth={1.5} clipPath={`url(#${uid}-lakes)`} />
+      <path d={lakes} fill="none" stroke={COAST} strokeWidth={0.7} style={nss} />
+      <g clipPath={`url(#${uid}-land)`} fill="none" strokeLinecap="round" strokeLinejoin="round">
+        {/* Rivers taper by order (21.0); the big ones lie in a dark bank when zoomed in. */}
+        {G.RIVERS.filter((r) => r.order === 1).map((r, i) => (
+          <path key={`b${i}`} className="l2" d={r.d} stroke="#0A1A26" strokeWidth={3.1} style={nss} />
+        ))}
         {G.RIVERS.map((r, i) => (
-          <path key={i} d={r.d} className={r.order === 3 ? 'l1' : undefined} strokeWidth={r.order === 1 ? 1.7 : r.order === 2 ? 1.1 : 0.75} style={nss} />
+          <path key={i} d={r.d} stroke={RIVER} className={r.order === 3 ? 'l1' : undefined} strokeWidth={r.order === 1 ? 1.9 : r.order === 2 ? 1.2 : 0.7} style={nss} />
         ))}
       </g>
       {/* Salt pans, ranges, pipeline */}
@@ -301,8 +349,8 @@ const StaticGeo = memo(function StaticGeo({ uid, terrain, relief }: { uid: strin
       </g>
       <path className="l1" d={G.PIPELINE} fill="none" stroke="rgba(245, 177, 61, 0.55)" strokeWidth={1} strokeDasharray="1 3" strokeLinecap="round" style={nss} />
       {/* Towns */}
-      <path d={urban} fill="rgba(201, 216, 236, 0.11)" stroke="rgba(201, 216, 236, 0.28)" strokeWidth={0.7} style={nss} />
-      <path className="l2" d={urban} fill={`url(#${uid}-streets)`} />
+      {/* Each town's urban patch (21.0): far out it is the town; closer in, its blocks (TownsLayer) sit on it. */}
+      <path d={urban} fill="rgba(46, 54, 64, 0.85)" stroke="rgba(150, 165, 185, 0.3)" strokeWidth={0.7} style={nss} />
       {/* Coastline */}
       <path d={geo.land} fill="none" stroke={COAST} strokeWidth={0.9} strokeLinejoin="round" style={nss} />
       {/* Close-zoom detail */}
@@ -324,8 +372,6 @@ const StaticGeo = memo(function StaticGeo({ uid, terrain, relief }: { uid: strin
       {/* Border */}
       <path d={geo.border} fill="none" stroke="rgba(242, 84, 91, 0.18)" strokeWidth={6} style={nss} />
       <path d={geo.border} fill="none" stroke="rgba(242, 84, 91, 0.9)" strokeWidth={1.4} strokeDasharray="8 3 2 3" style={nss} />
-      {/* Grid */}
-      <path d={geo.graticule} fill="none" stroke="rgba(56, 214, 245, 0.07)" strokeWidth={1} style={nss} />
       <rect x={G.FRAME.x0} y={G.FRAME.y0} width={G.FRAME_W} height={G.FRAME_H} fill={`url(#${uid}-vignette)`} pointerEvents="none" />
     </g>
   );
@@ -368,16 +414,41 @@ function busyColor(u: number | undefined, base: string): string {
   return u >= 0.85 ? ops('red') : ops('amber');
 }
 
-const RoutesLayer = memo(
-  function RoutesLayer({ layers, use, network, showPlans, highlight }: { layers: MapLayers; use: Record<string, number> | undefined; sig: string; network?: MapNetwork; showPlans?: boolean; highlight?: string | null }) {
+export const RoutesLayer = memo(
+  function RoutesLayer({ layers, use, network, showPlans, highlight, iced }: { layers: MapLayers; use: Record<string, number> | undefined; sig: string; network?: MapNetwork; showPlans?: boolean; highlight?: string | null; iced?: string[] }) {
     const built = G.CANDIDATE_GEOMS.filter((g) => network?.built.includes(g.id));
     const live = [...G.ROUTE_GEOMS, ...built];
     const by = (m: string) => live.filter((g) => g.mode === m);
     const plans = G.CANDIDATE_GEOMS.filter((g) => !network?.built.includes(g.id) && (showPlans || network?.building.includes(g.id) || highlight === g.id));
     const upgraded = live.filter((g) => (network?.upgrades[g.key] ?? 0) > 0 || network?.upgrading.includes(g.key));
     const lit = highlight ? [...live, ...G.CANDIDATE_GEOMS].filter((g) => g.key === highlight || (g as { id?: string }).id === highlight) : [];
+    // A line that opens or is upgraded lights up along its length for a few seconds (21.0), so the fix is seen landing.
+    const seen = useRef<{ built: Set<string>; up: Record<string, number> } | null>(null);
+    const [opened, setOpened] = useState<{ keys: string[]; at: number } | null>(null);
+    useEffect(() => {
+      if (!network) return;
+      const prev = seen.current;
+      seen.current = { built: new Set(network.built), up: { ...network.upgrades } };
+      if (!prev) return;
+      const keys = [
+        ...G.CANDIDATE_GEOMS.filter((g) => network.built.includes(g.id) && !prev.built.has(g.id)).map((g) => g.key),
+        ...Object.entries(network.upgrades).filter(([k, v]) => v > (prev.up[k] ?? 0)).map(([k]) => k),
+      ];
+      if (!keys.length) return;
+      const at = Date.now();
+      setOpened({ keys, at });
+      const t = window.setTimeout(() => setOpened((o) => (o?.at === at ? null : o)), 6500);
+      return () => window.clearTimeout(t);
+    }, [network]);
+    const fresh = opened ? live.filter((g) => opened.keys.includes(g.key)) : [];
     return (
       <g fill="none" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none">
+        {fresh.map((g) => (
+          <g key={`o-${g.key}-${g.mode}-${opened?.at}`}>
+            <path className="fcm-open-glow" d={g.d} stroke={ops('cyan', 0.35)} strokeWidth={10} style={nss} />
+            <path className="fcm-open" d={g.d} pathLength={1} stroke="#e9fbff" strokeWidth={3} strokeDasharray="1 1" style={nss} />
+          </g>
+        ))}
         {lit.map((g) => (
           <path key={`h-${g.key}-${g.mode}`} d={g.d} stroke={ops('cyan', 0.35)} strokeWidth={12} style={nss} />
         ))}
@@ -401,6 +472,13 @@ const RoutesLayer = memo(
               <g key={`s-${g.key}`}>
                 {u !== undefined && u >= 0.6 && <path d={g.d} stroke={busyColor(u, '')} strokeOpacity={0.25} strokeWidth={5} style={nss} />}
                 <path d={g.d} stroke={busyColor(u, ops('cyan', 0.7))} strokeWidth={1.3} strokeDasharray="7 5" style={nss} />
+                {/* Winter ice on the lane (21.0): a pale crust with floes along it, where the season slows the ships. */}
+                {iced?.includes(g.key) && (
+                  <>
+                    <path d={g.d} stroke="rgba(226, 240, 252, 0.28)" strokeWidth={6} style={nss} />
+                    <path d={g.d} stroke="#eef7ff" strokeWidth={3} strokeDasharray="1.5 6" strokeLinecap="round" style={nss} />
+                  </>
+                )}
               </g>
             );
           })}
@@ -409,8 +487,17 @@ const RoutesLayer = memo(
             const u = use?.[g.key];
             return (
               <g key={`r-${g.key}`}>
-                <path d={g.d} stroke="rgba(6, 11, 20, 0.85)" strokeWidth={u !== undefined && u >= 0.6 ? 4.6 : 3.6} style={nss} />
-                <path d={g.d} stroke={busyColor(u, ROAD)} strokeWidth={u !== undefined && u >= 0.6 ? 2.4 : 1.7} style={nss} />
+                <g className="lt3">
+                  <path d={g.d} stroke="rgba(6, 11, 20, 0.85)" strokeWidth={u !== undefined && u >= 0.6 ? 4.6 : 3.6} style={nss} />
+                  <path d={g.d} stroke={busyColor(u, ROAD)} strokeWidth={u !== undefined && u >= 0.6 ? 2.4 : 1.7} style={nss} />
+                </g>
+                {/* Close in (21.0), the road to scale: kerbs in the road's colour (busy shows there), asphalt, a centre line. */}
+                <g className="l3">
+                  <path d={g.d} stroke="rgba(6, 11, 20, 0.85)" strokeWidth={0.62} />
+                  <path d={g.d} stroke={busyColor(u, ROAD)} strokeWidth={0.5} />
+                  <path d={g.d} stroke="#4b5059" strokeWidth={0.4} />
+                  <path d={g.d} stroke="rgba(232, 224, 204, 0.85)" strokeWidth={0.035} strokeDasharray="0.25 0.2" strokeLinecap="butt" />
+                </g>
               </g>
             );
           })}
@@ -421,10 +508,21 @@ const RoutesLayer = memo(
             const busy = u !== undefined && u >= 0.6;
             return (
               <g key={`t-${g.key}`}>
-                <path d={g.d} stroke="rgba(6, 11, 20, 0.8)" strokeWidth={busy ? 4.5 : 3.6} style={nss} />
                 {busy && <path d={g.d} stroke={c} strokeOpacity={0.25} strokeWidth={7} style={nss} />}
-                <path d={g.d} stroke={c} strokeWidth={busy ? 1.8 : 1.3} style={nss} />
-                <path d={g.d} stroke={c} strokeWidth={5} strokeDasharray="1 5" strokeLinecap="butt" style={nss} />
+                <g className="lt3">
+                  <path d={g.d} stroke="rgba(6, 11, 20, 0.8)" strokeWidth={busy ? 4.5 : 3.6} style={nss} />
+                  <path d={g.d} stroke={c} strokeWidth={busy ? 1.8 : 1.3} style={nss} />
+                  <path d={g.d} stroke={c} strokeWidth={5} strokeDasharray="1 5" strokeLinecap="butt" style={nss} />
+                </g>
+                {/* Close in (21.0), the track to scale: a ballast bed, timber sleepers, and two rails (a wide stroke in the
+                    line's colour with a narrower dark one down its middle). */}
+                <g className="l3">
+                  <path d={g.d} stroke="rgba(6, 11, 20, 0.8)" strokeWidth={0.5} />
+                  <path d={g.d} stroke="#3c4148" strokeWidth={0.4} />
+                  <path d={g.d} stroke="#8a7d6c" strokeWidth={0.36} strokeDasharray="0.06 0.12" strokeLinecap="butt" />
+                  <path d={g.d} stroke={c} strokeWidth={0.2} />
+                  <path d={g.d} stroke="#3c4148" strokeWidth={0.13} />
+                </g>
               </g>
             );
           })}
@@ -600,22 +698,6 @@ const SitesLayer = memo(function SitesLayer({ S, markers, selected, focused, hov
         const kind = mk?.kind ?? s.kind;
         // A selected or hovered site shows at full size, whatever its rank.
         const t = sel || hovered === s.id ? 1 : tierScale(kind);
-        // A plated counter (17.2): a shadow under it, a steel face lit from above, the owner's rim, and a bevel inside it.
-        const shape = (inset: number, props: Record<string, unknown>) =>
-          s.owner === 'state' ? (
-            <rect x={-h + inset} y={-h + inset} width={m - inset * 2} height={m - inset * 2} rx={Math.max(1, 3.5 - inset)} {...props} />
-          ) : s.owner === 'foreign' ? (
-            <path d={`M0 ${-h - 2 + inset * 1.4}L${h + 2 - inset * 1.4} 0L0 ${h + 2 - inset * 1.4}L${-h - 2 + inset * 1.4} 0Z`} {...props} />
-          ) : (
-            <circle r={h + 0.5 - inset} {...props} />
-          );
-        const body = (
-          <>
-            <g transform="translate(0 1.4)">{shape(0, { fill: 'rgba(0, 0, 0, 0.55)' })}</g>
-            {shape(0, { className: 'fcm-mbody', fill: 'url(#fc-plate)', stroke: col, strokeWidth: 1.6 })}
-            {shape(1.7, { fill: 'none', stroke: 'rgba(255, 255, 255, 0.14)', strokeWidth: 0.8 })}
-          </>
-        );
         return (
           <g
             key={s.id}
@@ -655,20 +737,11 @@ const SitesLayer = memo(function SitesLayer({ S, markers, selected, focused, hov
               </g>
             )}
             {focused === s.id && !sel && <circle r={h + 5} fill="none" stroke={ops('text')} strokeWidth={1.5} strokeDasharray="3 2" />}
-            <g filter={undefined}>
-              {s.owner === 'state' ? (
-                <rect x={-h - 1.5} y={-h - 1.5} width={m + 3} height={m + 3} rx={4.5} fill="rgba(6, 11, 20, 0.6)" />
-              ) : (
-                <circle r={h + 2.5} fill="rgba(6, 11, 20, 0.6)" />
-              )}
-              {body}
-              {/* An arsenal carries a bronze outer ring: the sites the whole chain feeds. */}
-              {kind === 'arsenal' && <rect x={-h - 3.5} y={-h - 3.5} width={m + 7} height={m + 7} rx={5.5} fill="none" stroke="rgb(var(--fc-bronze))" strokeOpacity={0.85} strokeWidth={1.3} />}
-            </g>
-            <SiteIcon kind={mk?.kind ?? s.kind} size={m * 0.68} color={col} strokeWidth={1.9} fillOpacity={0.25} />
+            {/* The site as a building of its kind (21.0), lit only by strain: see siteArt.tsx. */}
+            <SiteArt kind={kind} size={m * 1.12} tone={mk?.tone} owner={s.owner} rim={OWNER_COLOR[s.owner]} damaged={mk?.damaged} />
             {mk?.badge && (
               <g transform={`translate(${h - 2} ${-h - 3})`}>
-                <rect x={0} y={-6.5} width={8 + mk.badge.length * 5.6} height={13} rx={6.5} fill={col} stroke="rgba(6, 11, 20, 0.9)" strokeWidth={1.2} />
+                <rect x={0} y={-6.5} width={8 + mk.badge.length * 5.6} height={13} rx={isPin(mk.badge) ? 2 : 6.5} fill={isPin(mk.badge) ? ops('amber') : col} stroke="rgba(6, 11, 20, 0.9)" strokeWidth={1.2} />
                 <text x={4 + mk.badge.length * 2.8} y={3.2} textAnchor="middle" fontFamily={FONT_MONO} fontWeight={700} fontSize={9} fill="#06111f">
                   {mk.badge}
                 </text>
@@ -764,38 +837,111 @@ function shipPoint(legs: Leg[], s: number): { p: G.Pt; mode: string } | null {
   return { p: last.pts[last.pts.length - 1], mode: last.mode };
 }
 
-/** Vehicle outlines in screen pixels, pointing along +x. */
+/**
+ * Vehicles (21.0), in screen pixels pointing along +x: a silhouette in the mode's livery, and a darker detail layer
+ * (cab windows, a ship's bridge and containers, a cockpit) so each reads as the real thing at a glance.
+ */
 const VEHICLE: Record<string, string> = {
-  // Locomotive and two wagons.
-  rail: 'M6 -2.4H-1V2.4H6L7.5 1V-1ZM-2.5 -2.2H-8.5V2.2H-2.5ZM-10 -2.2H-16V2.2H-10Z',
-  // A cargo ship: pointed bow, bridge aft.
-  sea: 'M9 0L4 -3.4H-7L-8 -1.6V1.6L-7 3.4H4Z',
-  // A truck: cab ahead of a box body.
-  road: 'M6 -2.2H2.5V2.2H6L7 1V-1ZM1.5 -2.6H-7V2.6H1.5Z',
+  // A locomotive pulling two wagons (short, so a train never hides the site it is leaving).
+  rail: 'M8 -2.6H0V2.6H8L10 1.2V-1.2ZM-1.5 -2.4H-9V2.4H-1.5ZM-10.5 -2.4H-18V2.4H-10.5Z',
+  // A lorry: cab ahead of its trailer.
+  road: 'M7 -2.4H3V2.4H7L8.5 1.2V-1.2ZM2 -2.8H-10V2.8H2Z',
+  // A cargo ship: pointed bow, square stern.
+  sea: 'M12 0L6 -4H-9L-10.5 -2V2L-9 4H6Z',
   // A transport aircraft.
-  air: 'M8 0L5 -1H1L-3 -7H-5L-2.5 -1H-6L-8 -3H-9L-8 0L-9 3H-8L-6 1H-2.5L-5 7H-3L1 1H5Z',
+  air: 'M11 0L7 -1.3H2L-3 -9H-5.5L-3 -1.3H-7.5L-10 -4H-11.5L-10.5 0L-11.5 4H-10L-7.5 1.3H-3L-5.5 9H-3L2 1.3H7Z',
 };
-const BRIDGE = 'M-5 -2H-2V2H-5Z';
+const DETAIL: Record<string, string> = {
+  rail: 'M5.4 -1.9H7.4V1.9H5.4ZM-8 -0.5H-2.5V0.5H-8ZM-17 -0.5H-11.5V0.5H-17Z',
+  road: 'M5.3 -1.9H6.5V1.9H5.3ZM-9 -0.4H1V0.4H-9Z',
+  sea: 'M-8.5 -2.8H-5V2.8H-8.5ZM-3.5 -2.8H0.5V-0.3H-3.5ZM-3.5 0.3H0.5V2.8H-3.5ZM1.5 -2.8H5V2.8H1.5Z',
+  air: 'M8 -0.7H9.8V0.7H8Z',
+};
+/** Vehicles grow as you zoom in, to about twice their size, so a close view shows them. */
+const vehicleZoom = (S: number) => Math.min(2.1, Math.max(1, 1 + 0.45 * Math.log2(Math.max(1, S))));
+
+/** At most this many vehicles are drawn (21.0): beyond it the busiest map would cost more per frame than it shows. */
+const MAX_VEHICLES = 160;
+
+/** Reduced motion, by the system setting or the game's own (html.rm): vehicles then move once a game day, not every frame. */
+const reducedMotion = () =>
+  typeof document !== 'undefined' && (document.documentElement.classList.contains('rm') || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches));
+
+interface ShipPlace {
+  transform: string;
+  mode: string;
+  color: string;
+  wake: string | null;
+}
+
+/** Where a shipment is at clock time t, and how it is drawn there. */
+function placeShipment(sh: MapShipment, t: number | null, k: number, vz = 1): ShipPlace | null {
+  const { legs, total } = legsFor(sh.path, sh.mode);
+  const prog = t !== null && sh.depart !== undefined && sh.arrive !== undefined ? (t - sh.depart) / Math.max(0.5, sh.arrive - sh.depart) : sh.progress;
+  const at = Math.max(0, Math.min(1, prog)) * total;
+  const head = shipPoint(legs, at);
+  if (!head) return null;
+  const p = G.clampToFrame(head.p);
+  const back = shipPoint(legs, Math.max(0, at - 3 * k))!.p;
+  const ahead = at < total - 1e-6 ? shipPoint(legs, Math.min(total, at + 3 * k))!.p : p;
+  const deg = (Math.atan2(ahead[1] - back[1], ahead[0] - back[0]) * 180) / Math.PI;
+  const wake = head.mode === 'sea' ? G.linePath([at - 22 * k, at - 10 * k, at].map((v) => G.clampToFrame(shipPoint(legs, v)!.p))) : null;
+  return { transform: `translate(${p[0]} ${p[1]}) rotate(${deg}) scale(${k * 1.1 * vz})`, mode: head.mode, color: sh.color ?? MODE_COLOR[head.mode] ?? ops('text'), wake };
+}
+
+interface ShipNodes {
+  g: SVGGElement | null;
+  body: SVGPathElement | null;
+  bridge: SVGPathElement | null;
+  wake: SVGPathElement | null;
+  mode: string;
+}
 
 const ShipmentsLayer = memo(function ShipmentsLayer({ S, shipments, clock, paused, aggregate }: { S: number; shipments: MapShipment[]; clock?: () => number; paused?: boolean; aggregate?: boolean }) {
   const k = 1 / S;
-  // Redraw every frame while time is moving, so shipments glide instead of hopping a day at a time.
-  const [now, setNow] = useState(() => clock?.() ?? 0);
+  const vz = vehicleZoom(S);
+  const shown = useMemo(() => (shipments.length > MAX_VEHICLES ? shipments.slice(0, MAX_VEHICLES) : shipments), [shipments]);
+  // The drawn elements of each vehicle, so a frame moves them without React redrawing the layer (21.0). Before, every
+  // vehicle was rebuilt through React on every animation frame.
+  const nodes = useRef(new Map<number, ShipNodes>());
+  const shownRef = useRef(shown);
+  shownRef.current = shown;
   useEffect(() => {
     if (!clock || paused || aggregate) return;
     let raf = 0;
     let prev = -1;
+    const reduced = reducedMotion();
     const loop = () => {
-      const t = clock();
+      const raw = clock();
+      const t = reduced ? Math.floor(raw) : raw;
       if (Math.abs(t - prev) > 1e-4) {
         prev = t;
-        setNow(t);
+        for (const sh of shownRef.current) {
+          const n = nodes.current.get(sh.id);
+          if (!n?.g) continue;
+          const pl = placeShipment(sh, t, k, vz);
+          if (!pl) continue;
+          n.g.setAttribute('transform', pl.transform);
+          if (pl.mode !== n.mode) {
+            // A shipment changes mode at a port or a railhead: the vehicle changes with it.
+            n.mode = pl.mode;
+            n.body?.setAttribute('d', VEHICLE[pl.mode] ?? VEHICLE.road);
+            n.body?.setAttribute('fill', pl.color);
+            n.bridge?.setAttribute('d', DETAIL[pl.mode] ?? DETAIL.road);
+          }
+          if (n.wake) {
+            if (pl.wake) {
+              n.wake.setAttribute('d', pl.wake);
+              n.wake.setAttribute('display', 'inline');
+            } else n.wake.setAttribute('display', 'none');
+          }
+        }
       }
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [clock, paused, aggregate]);
+  }, [clock, paused, aggregate, k, vz]);
 
   if (aggregate) {
     // Zoomed out or on a small screen: one moving flow line per busy route instead of every vehicle.
@@ -813,32 +959,30 @@ const ShipmentsLayer = memo(function ShipmentsLayer({ S, shipments, clock, pause
     return (
       <g pointerEvents="none" fill="none" strokeLinecap="round">
         {[...count.entries()].map(([key, c]) => (
-          <path key={key} className="fcm-flow" d={c.d} stroke={MODE_COLOR[c.mode] ?? ops('text')} strokeOpacity={0.85} strokeWidth={1.2 + Math.log2(1 + c.n) * 1.1} strokeDasharray="2 7" style={nss} />
+          <path key={key} className="fcm-flow" d={c.d} stroke={FLOW_COLOR} strokeOpacity={0.85} strokeWidth={1.2 + Math.log2(1 + c.n) * 1.1} strokeDasharray="2 7" style={nss} />
         ))}
       </g>
     );
   }
 
+  const t0 = clock ? clock() : null;
   return (
     <g pointerEvents="none">
-      {shipments.map((sh) => {
-        const { legs, total } = legsFor(sh.path, sh.mode);
-        const prog = clock && sh.depart !== undefined && sh.arrive !== undefined ? (now - sh.depart) / Math.max(0.5, sh.arrive - sh.depart) : sh.progress;
-        const at = Math.max(0, Math.min(1, prog)) * total;
-        const head = shipPoint(legs, at);
-        if (!head) return null;
-        const color = sh.color ?? MODE_COLOR[head.mode] ?? ops('text');
-        const p = G.clampToFrame(head.p);
-        const back = shipPoint(legs, Math.max(0, at - 3 * k))!.p;
-        const ahead = at < total - 1e-6 ? shipPoint(legs, Math.min(total, at + 3 * k))!.p : p;
-        const deg = (Math.atan2(ahead[1] - back[1], ahead[0] - back[0]) * 180) / Math.PI;
-        const wake = head.mode === 'sea' ? [at - 22 * k, at - 10 * k, at].map((v) => G.clampToFrame(shipPoint(legs, v)!.p)) : null;
+      {shown.map((sh) => {
+        const pl = placeShipment(sh, t0, k, vz);
+        if (!pl) return null;
+        const keep = (patch: Partial<ShipNodes>) => {
+          const n = nodes.current.get(sh.id) ?? { g: null, body: null, bridge: null, wake: null, mode: pl.mode };
+          Object.assign(n, patch);
+          if (!n.g && !n.body && !n.wake) nodes.current.delete(sh.id);
+          else nodes.current.set(sh.id, n);
+        };
         return (
           <g key={sh.id}>
-            {wake && <path d={G.linePath(wake)} fill="none" stroke="rgba(220, 236, 250, 0.35)" strokeWidth={2 * k} strokeLinecap="round" />}
-            <g className="fcm-vehicle" transform={`translate(${p[0]} ${p[1]}) rotate(${deg}) scale(${k * 1.3})`}>
-              <path d={VEHICLE[head.mode] ?? VEHICLE.road} fill={color} stroke="rgba(6, 11, 20, 0.95)" strokeWidth={1} strokeLinejoin="round" />
-              {head.mode === 'sea' && <path d={BRIDGE} fill="rgba(6, 11, 20, 0.85)" />}
+            <path ref={(el) => keep({ wake: el })} d={pl.wake ?? ''} display={pl.wake ? 'inline' : 'none'} fill="none" stroke="rgba(220, 236, 250, 0.35)" strokeWidth={2 * k} strokeLinecap="round" />
+            <g ref={(el) => keep({ g: el, mode: pl.mode })} className="fcm-vehicle" transform={pl.transform}>
+              <path ref={(el) => keep({ body: el })} d={VEHICLE[pl.mode] ?? VEHICLE.road} fill={pl.color} stroke="rgba(6, 11, 20, 0.95)" strokeWidth={1} strokeLinejoin="round" />
+              <path ref={(el) => keep({ bridge: el })} d={DETAIL[pl.mode] ?? DETAIL.road} fill="rgba(6, 11, 20, 0.7)" />
             </g>
           </g>
         );
@@ -952,6 +1096,27 @@ const Furniture = memo(function Furniture({ view, size, boxes, quiet }: { view: 
   // A short bar: on a phone a long one covers a corner of the country.
   const km = niceKm(60 / S);
   const bar = km * S;
+  // The plate under the scale and north arrow (21.0) never sits on a site: off-map suppliers are drawn on the sheet's
+  // edge, which in the full-window map can pass under the bottom-left corner. It tries spots along the bottom edge,
+  // left to right, and keeps the first that is clear; the corner when none is.
+  const plateW = Math.max(bar + 52, 120) + 22;
+  const plate = (() => {
+    const base = size.h - B - 52;
+    // Fixed spots, in order: the bottom-left corner and a little up that edge, the bottom-right corner (clear of the zoom
+    // readout), then the top right under the zoom buttons. Never wandering across the map as it pans. When every spot
+    // is taken, the plate steps out of the way altogether (the scale is a reference, the sites are play).
+    const right = size.w - RR - plateW - 84;
+    const spots: [number, number][] = [];
+    for (let dy = 0; dy <= 120; dy += 24) spots.push([L, base - dy]);
+    for (let dy = 0; dy <= 72; dy += 24) spots.push([right, base - dy]);
+    for (let dy = 0; dy <= 48; dy += 24) spots.push([size.w - RR - plateW - 50, T + 116 + dy]);
+    for (const [x, y] of spots) {
+      if (!clashes({ x0: x + 6, y0: y, x1: x + 6 + plateW, y1: y + 46 }, boxes, tx, ty)) return { x, y: base - y, hide: false };
+    }
+    return { x: L, y: 0, hide: true };
+  })();
+  const plateX = plate.x;
+  const lift = plate.y;
   return (
     <g pointerEvents="none" fontFamily={FONT_MONO}>
       {ticks.map((t, i) =>
@@ -972,9 +1137,9 @@ const Furniture = memo(function Furniture({ view, size, boxes, quiet }: { view: 
         ),
       )}
       {/* Scale and north arrow sit on a plate, so nothing on the map runs underneath their text. */}
-      <g data-hud="">
-      <rect x={L + 6} y={size.h - B - 52} width={Math.max(bar + 52, 120) + 22} height={46} rx={2} fill={ops('panel', 0.94)} stroke={ops('line', 0.9)} />
-      <g transform={`translate(${L + 16} ${size.h - B - 22})`}>
+      <g data-hud="" display={plate.hide ? 'none' : undefined}>
+      <rect x={plateX + 6} y={size.h - B - 52 - lift} width={plateW} height={46} rx={2} fill={ops('panel', 0.94)} stroke={ops('line', 0.9)} />
+      <g transform={`translate(${plateX + 16} ${size.h - B - 22 - lift})`}>
         {[0, 1, 2, 3].map((i) => (
           <rect key={i} x={(bar / 4) * i} y={0} width={bar / 4} height={4} fill={i % 2 ? 'rgba(6, 11, 20, 0.9)' : ops('text', 0.9)} stroke={ops('text', 0.9)} strokeWidth={0.8} />
         ))}
@@ -985,7 +1150,7 @@ const Furniture = memo(function Furniture({ view, size, boxes, quiet }: { view: 
           {km} km
         </text>
       </g>
-      <g transform={`translate(${L + Math.max(bar + 52, 120)} ${size.h - B - 30})`}>
+      <g transform={`translate(${plateX + Math.max(bar + 52, 120)} ${size.h - B - 30 - lift})`}>
         <circle r={13} fill="rgba(6, 11, 20, 0.7)" stroke="rgb(var(--fc-bronze))" strokeOpacity={0.6} />
         <path d="M0 -10L4 3L0 0.5L-4 3Z" fill="#e8c68a" />
         <path d="M0 10L4 3L0 0.5L-4 3Z" fill="none" stroke="rgb(var(--fc-bronze))" strokeWidth={0.8} />
@@ -1004,7 +1169,7 @@ const NO_CITY_LABELS: (Placed | null)[] = CITIES.map(() => null);
 // ---------- The map ----------
 
 export default function MapView(props: MapViewProps): JSX.Element {
-  const { markers, shipments, routeUse, crisisRegion = null, selected, onSelect, layers, height = 560, network, showPlans = false, highlight = null, ripples = [], clock, weather = null } = props;
+  const { markers, shipments, routeUse, iced, crisisRegion = null, selected, onSelect, layers, height = 560, network, showPlans = false, highlight = null, ripples = [], clock, weather = null } = props;
   const uid = `fcm${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const wrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -1426,6 +1591,9 @@ export default function MapView(props: MapViewProps): JSX.Element {
   const badgeSig = SITES.map((s) => markers[s.id]?.badge ?? '').join('|');
   const hidden = useMemo(() => new Set(hiddenSig ? hiddenSig.split(',') : []), [hiddenSig]);
   const nameSig = SITES.map((s) => `${markers[s.id]?.name ?? ''}:${markers[s.id]?.kind ?? ''}`).join('|');
+  // What each site is now (a founded plot), for the yards drawn close in; changes only with nameSig.
+  const yardKinds = useMemo(() => Object.fromEntries(SITES.map((s) => [s.id, markers[s.id]?.kind])), [nameSig]);
+  const hiddenList = useMemo(() => (hiddenSig ? hiddenSig.split(',') : []), [hiddenSig]);
   // Labels are laid out for the settled zoom; markers are spaced at the live zoom every frame, so they never touch.
   const spread = useMemo(() => spreadMarkers(settledS, Object.fromEntries(SITES.map((s) => [s.id, markers[s.id]?.badge])), hidden), [settledS, badgeSig, hidden]);
   // While a pinch or wheel zoom is moving, the spacing is worked out for a zoom just below the live one (in steps of
@@ -1466,7 +1634,7 @@ export default function MapView(props: MapViewProps): JSX.Element {
   );
 
   const netSig = network ? `${network.built.join(',')}|${Object.entries(network.upgrades).map(([k, v]) => `${k}=${v}`).join(',')}|${network.building.join(',')}|${network.upgrading.join(',')}` : '';
-  const useSig = `${routeUse ? Object.entries(routeUse).map(([k, v]) => `${k}:${v >= 0.85 ? 2 : v >= 0.6 ? 1 : 0}`).join(',') : ''}#${netSig}#${showPlans ? 1 : 0}#${highlight ?? ''}`;
+  const useSig = `${routeUse ? Object.entries(routeUse).map(([k, v]) => `${k}:${v >= 0.85 ? 2 : v >= 0.6 ? 1 : 0}`).join(',') : ''}#${netSig}#${showPlans ? 1 : 0}#${highlight ?? ''}#${layers.weather && iced?.length ? iced.join(',') : ''}`;
 
   return (
     <div
@@ -1506,7 +1674,10 @@ export default function MapView(props: MapViewProps): JSX.Element {
               {layers.weather && <WeatherLayer uid={uid} weather={weather} />}
               {layers.night && <NightLayer uid={uid} />}
               <RegionLayer uid={uid} show={layers.regions} crisis={crisisRegion} />
-              <RoutesLayer layers={layers} use={routeUse} sig={useSig} network={network} showPlans={showPlans} highlight={highlight} />
+              {/* Towns as clusters of buildings (21.0), under the routes and the sites. */}
+              <TownsLayer world={CITIES.map((c) => c.name).join('|')} night={layers.night} />
+              <CompoundsLayer kinds={yardKinds} hidden={hiddenList} />
+              <RoutesLayer layers={layers} use={routeUse} sig={useSig} network={network} showPlans={showPlans} highlight={highlight} iced={layers.weather ? iced : undefined} />
             </g>
             {/* The full-window map (19.3) has no sheet: the world fades into fog at its edges and the fog runs to the screen's. */}
             {props.bare && <EdgeFog uid={uid} />}
@@ -1702,7 +1873,9 @@ export function MapLegend({ className = 'panel p-3' }: { className?: string }) {
       <div className="grid grid-cols-2 gap-x-3 gap-y-1 sm:grid-cols-3">
         {SITE_KINDS.map((k) => (
           <div key={k} className="flex items-center gap-1.5 text-ops-text">
-            <SiteIconSvg kind={k} size={16} className="shrink-0 text-ops-cyan" />
+            <svg width={26} height={22} viewBox="-18 -18 36 34" aria-hidden="true" className="shrink-0">
+              <SiteArt kind={k} size={32} tone="ok" owner="state" rim={OWNER_COLOR.state} still />
+            </svg>
             <span className="truncate">{KIND_LABEL[k]}</span>
           </div>
         ))}
@@ -1725,14 +1898,18 @@ export function MapLegend({ className = 'panel p-3' }: { className?: string }) {
           <div className="label mb-1.5">Status</div>
           {(
             [
-              ['ok', 'Running'],
-              ['warn', 'Strained'],
-              ['bad', 'Down'],
-              ['idle', 'Idle'],
+              ['ok', 'Running: no light'],
+              ['warn', 'Short of something: amber light'],
+              ['bad', 'Down: red glow'],
+              ['idle', 'Idle: faded'],
+              ['build', 'Being built: scaffolding and a crane'],
+              ['damaged', 'Struck: fire and black smoke'],
             ] as const
           ).map(([t, l]) => (
             <div key={t} className="flex items-center gap-2 text-ops-text">
-              <span className="inline-block h-2.5 w-2.5 rounded-sm border" style={{ borderColor: TONE_COLOR[t], background: `color-mix(in srgb, ${TONE_COLOR[t]} 25%, transparent)` }} />
+              <svg width={26} height={22} viewBox="-20 -18 40 34" aria-hidden="true" className="shrink-0">
+                <SiteArt kind="components" size={32} tone={t === 'damaged' ? 'bad' : t} owner="state" rim={OWNER_COLOR.state} still damaged={t === 'damaged'} />
+              </svg>
               {l}
             </div>
           ))}

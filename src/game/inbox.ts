@@ -17,6 +17,8 @@ export interface InboxItem {
   site?: string;
   panel: PanelId;
   unread: boolean;
+  /** What kind of event it is (21.0), for its icon. Decisions and field notes have none. */
+  event?: EventKind;
 }
 
 /** A feed line, identified by its day and text: lines are copied on every update, so objects cannot be compared. */
@@ -67,6 +69,7 @@ export function inboxItems(s: SimState, readKey: string, tip?: { id: string; tit
       site: f.site,
       panel: EVENT_KINDS[k].panel,
       unread: i > from,
+      event: k,
     });
   }
   // Field notes already read in this game, for reference.

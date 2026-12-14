@@ -92,7 +92,7 @@ export const STEPS: Step[] = [
   },
   {
     title: 'People and projects',
-    text: 'Open the Board, under Command. Hire someone for a key post, and start a research project. Both pay off for years. (Your engineers and the towns around your plants are under People; a field note explains each when it matters.)',
+    text: 'Open Decisions, under Command. Hire someone for a key post, and start a research project. Both pay off for years. (Your engineers and the towns around your plants are under People; a field note explains each when it matters.)',
     ring: ['[data-panel="strategy"]', '[data-group="home"]'],
     done: (s) => Object.values(s.strategy.staff).some(Boolean) && (s.strategy.research.active !== null || s.strategy.research.done.length > 0),
   },

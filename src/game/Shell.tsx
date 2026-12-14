@@ -2,7 +2,7 @@
 import { Suspense, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { lazyPart } from '../ui/lazyPart';
 import { PanelBoundary } from '../ui/ErrorBoundary';
-import { monthOfYear, seasonOf } from '../sim/living';
+import { monthOfYear, seasonOf, weatherFactor } from '../sim/living';
 import { Hearing } from './Hearing';
 import { Handover, HotseatChip } from './Hotseat';
 import StoryPanel, { Briefing } from './StoryPanel';
@@ -14,7 +14,7 @@ import CommandPalette, { placeCommands, type Command } from './CommandPalette';
 import { GROUPS, PANEL_LABEL, allPanels, groupBadge, groupOf, panelBadges, panelsFor, resolvePanel, type GroupId, type PanelId } from './nav';
 import { loadPauseRules, pauseFor, savePauseRules, type PauseRules } from './events';
 import { feedKey, unreadCount } from './inbox';
-import { safeAdvice } from '../sim/advisor';
+import { advise, safeAdvice } from '../sim/advisor';
 import { engineerNeed } from '../sim/engineers';
 import { apply, validate, type SimAction } from '../sim/actions';
 import { SiteCard, chainOf, quickActions } from './mapInfo';
@@ -23,7 +23,7 @@ import { isFounded } from '../sim/industry';
 import { Explain } from '../ui/Explain';
 import { countryTitle, tr } from '../sim/worldgen';
 import { confidenceWhy, readinessWhy, seasonWhy, treasuryWhy } from './explain';
-import { play, setGameSpeed, setQuietAtSpeed, setSoundEnabled, setSoundVolume, soundFor } from '../ui/sound';
+import { play, setGameSpeed, setQuietAtSpeed, setSoundEnabled, setSoundVolume, siteSound, soundFor } from '../ui/sound';
 import { setMasterVolume } from '../ui/mixer';
 import { loadAudioPrefs, moodFor, music, saveAudioPrefs, type AudioPrefs } from '../ui/music';
 import type { MapNetwork, MapRipple } from '../ui/map/MapView';
@@ -96,10 +96,10 @@ function markersFor(s: SimState, showPlots: boolean): Record<string, MapMarker> 
         out[site.id] = { tone: 'idle', hidden: !showPlots };
         continue;
       }
-      out[site.id] = { tone: site.status === 'building' ? 'idle' : tone, kind: site.plantKind, name: site.plantName };
+      out[site.id] = { tone: site.status === 'building' ? 'build' : tone, kind: site.plantKind, name: site.plantName };
       continue;
     }
-    out[site.id] = { tone, badge, pulse: s.crisis?.phase === 'active' && def.region === s.crisis.region && (def.kind === 'adBase' || def.kind === 'airBase' || def.kind === 'artillery') };
+    out[site.id] = { tone, badge, damaged: site.status === 'damaged', pulse: s.crisis?.phase === 'active' && def.region === s.crisis.region && (def.kind === 'adBase' || def.kind === 'airBase' || def.kind === 'artillery') };
   }
   return out;
 }
@@ -141,6 +141,9 @@ export default function Shell({ initial, onMenu }: { initial: SimState; onMenu: 
         next.timer = window.setTimeout(() => {
           pending.current = null;
           const note = noteFor(next.before, next.after, next.n, next.why, pointer.current);
+          // An order has a sound of its own (21.0): a stamp when it goes out, a knock when it is refused.
+          if (next.n > 0) play('commit');
+          else if (next.why) play('refused');
           setActNote(note);
           setLastDone(note);
         }, 40);
@@ -409,6 +412,13 @@ export default function Shell({ initial, onMenu }: { initial: SimState; onMenu: 
     if (inDebt && !wasInDebt.current) play('failure');
     wasInDebt.current = inDebt;
   }, [inDebt]);
+  // The end of a term is heard (21.0): the signature for a term served, turned minor for a dismissal.
+  const outcomeWas = useRef(state.outcome);
+  useEffect(() => {
+    if (outcomeWas.current === 'running' && state.outcome === 'dismissed') play('dismissal');
+    else if (outcomeWas.current === 'running' && state.outcome === 'complete') play('moment');
+    outcomeWas.current = state.outcome;
+  }, [state.outcome]);
   const months = useRef(state.history.length);
   useEffect(() => {
     if (state.history.length > months.current) play('month');
@@ -463,11 +473,22 @@ export default function Shell({ initial, onMenu }: { initial: SimState; onMenu: 
       })),
     [state.shipments, state.day],
   );
+  // Sea lanes the season slows (21.0): winter ice in the north, drawn on the lanes themselves.
+  const month = monthOfYear(state.day);
+  const iced = useMemo(() => ROUTES.filter((r) => r.mode === 'sea' && weatherFactor(state, r.a, r.b, 'sea') < 1).map((r) => ROUTE_KEY(r.a, r.b)),
+    // Seasons change by the month; the icebreaker changes the figure but not which lanes are slowed.
+    [month, state.settings?.seasons]);
   const routeUse = useMemo(() => Object.fromEntries(ROUTES.map((r) => [ROUTE_KEY(r.a, r.b), (state.routeLoad[ROUTE_KEY(r.a, r.b)] ?? 0) / r.cap])), [state.routeLoad]);
   const ready = readiness(state);
   const select = (id: string | null) => {
     setSelected(id);
-    if (id) setPanel('site');
+    if (id) {
+      setPanel('site');
+      // The place's own sound (21.0): a hammer at a steelworks, steam at a refinery, a horn at a port.
+      const kind = state.sites[id]?.plantKind ?? SITE_BY_ID[id]?.kind;
+      const snd = kind ? siteSound(kind) : null;
+      if (snd && id !== selected) play(snd);
+    }
   };
   const showMaterial = (m: MaterialId) => {
     setMaterial(m);
@@ -502,6 +523,33 @@ export default function Shell({ initial, onMenu }: { initial: SimState; onMenu: 
   const slow = slowRef.current.s;
   const unread = useMemo(() => unreadCount(slow, readKey), [slow, readKey]);
   const watch = useMemo(() => watchList(slow), [slow]);
+  // The advisor's first steps as numbered pins on the map (21.0, studio review Phase 2): the same order as the Home
+  // card, at most three, only on sites without a badge of their own. Kept as the same object while unchanged.
+  // The advice itself is worked out here once (it tries each move on a copy of the game, so it is costly): at most
+  // every 1.5 seconds while the clock runs, at once when it stands still. Home's advisor card is given the same list.
+  const adviceRef = useRef<{ s: SimState | null; t: number; list: ReturnType<typeof advise> }>({ s: null, t: 0, list: [] });
+  {
+    const now = typeof performance === 'undefined' ? 0 : performance.now();
+    const a = adviceRef.current;
+    if (a.s !== slow && (speed === 0 || now - a.t > 1500 || a.s?.over !== slow.over)) adviceRef.current = { s: slow, t: now, list: advise(slow) };
+  }
+  const adviceList = adviceRef.current.list;
+  const pinsRef = useRef<{ sig: string; m: Record<string, MapMarker>; pins: Record<string, string> } | null>(null);
+  const { m: pinned, pins: advicePins } = useMemo(() => {
+    const pins: Record<string, string> = {};
+    let n = 0;
+    for (const a of adviceList) {
+      const site = a.site ?? (a.action && 'site' in a.action ? (a.action.site as string) : undefined);
+      if (!site || pins[site] || markers[site]?.badge || markers[site]?.hidden || !markers[site]) continue;
+      pins[site] = String(++n);
+      if (n >= 3) break;
+    }
+    const sig = Object.entries(pins).map(([k, v]) => `${k}${v}`).join('|');
+    if (pinsRef.current?.sig === sig && pinsRef.current.m === markers) return pinsRef.current;
+    const m = sig ? Object.fromEntries(Object.entries(markers).map(([id, k]) => [id, pins[id] ? { ...k, badge: pins[id] } : k])) : markers;
+    pinsRef.current = { sig, m, pins };
+    return pinsRef.current;
+  }, [adviceList, markers]);
   alertRef.current = alertGroups(watch).map((g) => g.panel);
   const badges = useMemo(() => panelBadges(slow, watch, unread), [slow, watch, unread]);
   const group = groupOf(panel);
@@ -534,7 +582,6 @@ export default function Shell({ initial, onMenu }: { initial: SimState; onMenu: 
     ];
     return [...out, ...placeCommands(state, { panel: setPanel, site: select, material: showMaterial })];
     // Rebuilt only while the palette is open.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [palette ? state : null, palette, speed, held, unread, audioPrefs]);
 
   const banner = pausedBy as { text: string; tone: string; site?: string; more?: number } | null;
@@ -785,9 +832,10 @@ export default function Shell({ initial, onMenu }: { initial: SimState; onMenu: 
       <div className="absolute inset-0 z-0">
           <MapView
             key={state.world ?? 'classic'}
-            markers={markers}
+            markers={pinned}
             shipments={shipments}
             routeUse={routeUse}
+            iced={iced}
             crisisRegion={state.crisis?.region ?? null}
             selected={selected}
             onSelect={select}
@@ -939,7 +987,7 @@ export default function Shell({ initial, onMenu }: { initial: SimState; onMenu: 
             {panel === 'strategy' && <StrategyPanel state={state} act={act} />}
             {panel === 'money' && <MoneyPanel state={state} act={act} />}
             {panel === 'guide' && <GuidePanel />}
-            {panel === 'home' && <HomePanel state={slow} act={act} seen={seen} unread={unread} onPanel={setPanel} onSite={select} onLine={showMaterial} onMaterial={showMaterial} />}
+            {panel === 'home' && <HomePanel state={slow} pins={advicePins} advice={adviceList} act={act} seen={seen} unread={unread} onPanel={setPanel} onSite={select} onLine={showMaterial} onMaterial={showMaterial} />}
             {panel === 'inbox' && <InboxPanel state={state} readKey={readKey} tip={tip} onMarkRead={markRead} onPanel={setPanel} onSite={select} />}
             </Suspense>
             </PanelBoundary>

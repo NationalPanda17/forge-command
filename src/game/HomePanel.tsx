@@ -4,7 +4,7 @@ import { FRONT_REGION, frontCover, frontState } from '../sim/scenarios';
 import { REGIONS } from '../sim/world';
 import { useMemo } from 'react';
 import type { SimAction } from '../sim/actions';
-import { threeMonthPlan } from '../sim/advisor';
+import { threeMonthPlan, type Advice } from '../sim/advisor';
 import AdvisorCard from './AdvisorCard';
 import type { MaterialId } from '../sim/world';
 import { GOALS, projectMandate, type GoalId } from '../sim/mandate';
@@ -71,6 +71,8 @@ const deltaTone = (v: number) => (v > 0 ? 'text-ops-green' : v < 0 ? 'text-ops-r
 
 export default function HomePanel({
   state,
+  pins,
+  advice,
   act,
   seen,
   unread,
@@ -79,6 +81,10 @@ export default function HomePanel({
   onLine,
   onMaterial,
 }: {
+  /** The advisor's numbered pins on the map, by site (21.0). */
+  pins?: Record<string, string>;
+  /** The advice, already worked out by the game screen (21.0), so it is not worked out twice. */
+  advice?: Advice[];
   state: SimState;
   act: (a: SimAction) => void;
   seen: Snapshot;
@@ -93,9 +99,9 @@ export default function HomePanel({
   const ready = readiness(state);
   const last = state.history.at(-1);
   const kpis = [
-    { label: 'Readiness', value: pct(ready), tone: textToneFor(ready), series: h.map((x) => x.readiness), delta: last ? signed(Math.round((ready - last.readiness) * 100), (x) => `${x} pts`) : null, d: last ? ready - last.readiness : 0, color: COLORS.cyan },
-    { label: 'Treasury', value: money(state.treasury), tone: state.treasury < 0 ? 'text-ops-red' : 'text-white', series: h.map((x) => x.treasury), delta: last ? signed(state.treasury - last.treasury, money) : null, d: last ? state.treasury - last.treasury : 0, color: COLORS.amber },
-    { label: 'Confidence', value: String(Math.round(state.confidence)), tone: textToneFor(state.confidence / 70), series: h.map((x) => x.confidence), delta: last ? signed(Math.round(state.confidence - last.confidence), String) : null, d: last ? state.confidence - last.confidence : 0, color: COLORS.green },
+    { label: 'Readiness', value: pct(ready), tone: textToneFor(ready), series: h.map((x) => x.readiness), delta: last ? signed(Math.round((ready - last.readiness) * 100), (x) => `${x} pts`) : null, d: last ? Math.round((ready - last.readiness) * 100) : 0, color: COLORS.cyan },
+    { label: 'Treasury', value: money(state.treasury), tone: state.treasury < 0 ? 'text-ops-red' : 'text-white', series: h.map((x) => x.treasury), delta: last ? signed(state.treasury - last.treasury, money) : null, d: last ? Math.round(state.treasury - last.treasury) : 0, color: COLORS.amber },
+    { label: 'Confidence', value: String(Math.round(state.confidence)), tone: textToneFor(state.confidence / 70), series: h.map((x) => x.confidence), delta: last ? signed(Math.round(state.confidence - last.confidence), String) : null, d: last ? Math.round(state.confidence - last.confidence) : 0, color: COLORS.green },
   ];
   const lines = (FINISHED as LineId[])
     .filter((l) => state.lines[l].unlocked && reserveTarget(state, l) > 0)
@@ -109,14 +115,15 @@ export default function HomePanel({
   const evKinds = Object.entries(ch.events) as [EventKind, number][];
   return (
     <div className="space-y-4 p-3 text-[11px]">
-      <section className="grid grid-cols-1 gap-2 sm:grid-cols-3" aria-label="Key numbers">
+      {/* The trends (21.0): the header already shows each number, so Home shows where it is heading. The value stays
+          for screen readers and in the tile's title, not as a second big figure. */}
+      <section className="grid grid-cols-1 gap-2 sm:grid-cols-3" aria-label="Trends this month">
         {kpis.map((k) => (
-          <div key={k.label} className="min-w-0 rounded border border-ops-line/60 p-2">
-            <div className="label">{k.label}</div>
+          <div key={k.label} className="min-w-0 rounded border border-ops-line/60 px-2 py-1.5" title={`${k.label}: ${k.value}`}>
             <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-              <span className={`font-sans text-[22px] font-semibold leading-tight ${k.tone}`}>{k.value}</span>
+              <span className="label">{k.label}<span className="sr-only">: {k.value}</span></span>
               {/* An arrow as well as a colour, so the change reads in the colour-blind palette too (19.3). */}
-              {k.delta && <span className={`text-[10px] ${deltaTone(k.d)}`}>{k.d > 0 ? '▲ ' : k.d < 0 ? '▼ ' : ''}{k.delta} this month</span>}
+              {k.delta && <span className={`text-[11px] ${deltaTone(k.d)}`}>{k.d > 0 ? '▲ ' : k.d < 0 ? '▼ ' : ''}{k.delta}</span>}
             </div>
             <div className="mt-1">
               <Sparkline values={k.series} color={k.color} label={`${k.label} trend`} />
@@ -142,7 +149,7 @@ export default function HomePanel({
             <Btn onClick={() => onPanel('inbox')}>{unread ? `Log · ${unread} new` : 'Log'}</Btn>
           </span>
         </div>
-        <AdvisorCard hideDecisions={state.strategy.decisions.length > 0} state={state} act={act} onPanel={(p) => onPanel(p === 'programmes' ? 'policy' : (p as PanelId))} onSite={onSite} onMaterial={onMaterial ?? ((m) => onLine(m as LineId))} />
+        <AdvisorCard hideDecisions={state.strategy.decisions.length > 0} pins={pins} advice={advice} state={state} act={act} onPanel={(p) => onPanel(p === 'programmes' ? 'policy' : (p as PanelId))} onSite={onSite} onMaterial={onMaterial ?? ((m) => onLine(m as LineId))} />
       </section>
 
       <MandateCard m={mandate} />
@@ -172,20 +179,20 @@ export default function HomePanel({
           <div className="space-y-1">
             <p className="flex flex-wrap gap-x-4 gap-y-0.5">
               <span>
-                Treasury <span className={deltaTone(ch.treasury)}>{signed(Math.round(ch.treasury), money)}</span>
+                Treasury <span className={deltaTone(Math.round(ch.treasury))}>{signed(Math.round(ch.treasury), money)}</span>
               </span>
               <span>
-                Readiness <span className={deltaTone(ch.readiness)}>{signed(Math.round(ch.readiness * 100), (x) => `${x} pts`)}</span>
+                Readiness <span className={deltaTone(Math.round(ch.readiness * 100))}>{signed(Math.round(ch.readiness * 100), (x) => `${x} pts`)}</span>
               </span>
               <span>
-                Confidence <span className={deltaTone(ch.confidence)}>{signed(Math.round(ch.confidence), String)}</span>
+                Confidence <span className={deltaTone(Math.round(ch.confidence))}>{signed(Math.round(ch.confidence), String)}</span>
               </span>
             </p>
             {ch.rounds.length > 0 && (
               <p className="flex flex-wrap gap-x-4 gap-y-0.5">
                 {ch.rounds.map((r) => (
                   <span key={r.line}>
-                    {MATERIALS[r.line].name} <span className={deltaTone(r.change)}>{signed(Math.round(r.change * 100), (x) => `${x}%`)}</span>
+                    {MATERIALS[r.line].name} <span className={deltaTone(Math.round(r.change * 100))}>{signed(Math.round(r.change * 100), (x) => `${x}%`)}</span>
                   </span>
                 ))}
               </p>

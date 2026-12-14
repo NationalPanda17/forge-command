@@ -12,6 +12,8 @@ import { TRAITS } from '../sim/cast';
 const rate = (v: number) => (v >= 10 ? String(Math.round(v)) : v >= 1 ? v.toFixed(1) : v.toFixed(2));
 import { KIND_LABEL } from '../ui/map/icons';
 import { pct } from '../ui/format';
+import { SiteArt } from '../ui/map/siteArt';
+import Flag from './Flag';
 
 const LIMIT_WORD: Record<string, string> = { capacity: 'at capacity', idle: 'idle', crew: 'short of crew', damaged: 'damaged', demand: 'no demand' };
 
@@ -64,10 +66,29 @@ export function SiteCard({ state, id }: { state: SimState; id: string }) {
   const bad = site.status !== 'active' || site.embargoDays > 0;
   return (
     <div className="w-60 max-w-[70vw] text-[11px]">
-      <div className="truncate font-sans text-[13px] font-semibold text-white">{siteName(state, id)}</div>
-      <div className="truncate text-[10px] text-ops-dim">
-        {KIND_LABEL[site.plantKind ?? def.kind]}
-        {def.owner === 'state' ? ' · yours' : def.nation ? ` · ${def.nation}` : ' · private'}
+      {/* The site as the map draws it (21.0), beside its name; a foreign supplier also flies its nation's flag. */}
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2">
+        <svg width={34} height={30} viewBox="-20 -20 40 36" aria-hidden="true" className="shrink-0 rounded-sm bg-black/25">
+          <SiteArt
+            kind={site.plantKind ?? def.kind}
+            size={30}
+            owner={def.owner}
+            rim={def.owner === 'state' ? 'rgb(var(--ops-amber))' : def.owner === 'foreign' ? 'rgb(var(--ops-violet))' : 'rgb(var(--ops-dim))'}
+            tone={site.status === 'building' ? 'build' : bad ? 'bad' : site.disruptionDays > 0 ? 'warn' : 'ok'}
+            damaged={site.status === 'damaged'}
+            still
+          />
+        </svg>
+        <div className="min-w-0">
+          <div className="truncate font-sans text-[13px] font-semibold text-white">{siteName(state, id)}</div>
+          <div className="flex min-w-0 items-center gap-1 text-[10px] text-ops-dim">
+            {def.owner === 'foreign' && def.nation && <Flag name={def.nation} width={15} />}
+            <span className="truncate">
+              {KIND_LABEL[site.plantKind ?? def.kind]}
+              {def.owner === 'state' ? ' · yours' : def.nation ? ` · ${def.nation}` : ' · private'}
+            </span>
+          </div>
+        </div>
       </div>
       <div className={`mt-1 ${bad ? 'text-ops-red' : site.disruptionDays > 0 ? 'text-ops-amber' : 'text-ops-green'}`}>{status}</div>
       {/* The "?" badge on the map (20.1.1): said in words where the player points at it. */}
