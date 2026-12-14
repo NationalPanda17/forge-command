@@ -38,6 +38,7 @@
   - Giving an order stamps, and a refused order knocks.
   - Struck notes vary slightly, so they never repeat exactly.
   - Effects ring in a generated room, a short reverb made at start-up.
+  - Selecting a site plays the sound of its kind: a hammer at a steelworks, steam at a refinery, a horn at a port.
 - **Clearer panels:**
   - Home shows each number's trend and monthly change; the header keeps the numbers themselves.
   - The Board tab is now **Decisions**, and Courier is now **Newspaper**. The command palette still finds the old

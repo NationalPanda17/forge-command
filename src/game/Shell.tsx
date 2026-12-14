@@ -23,7 +23,7 @@ import { isFounded } from '../sim/industry';
 import { Explain } from '../ui/Explain';
 import { countryTitle, tr } from '../sim/worldgen';
 import { confidenceWhy, readinessWhy, seasonWhy, treasuryWhy } from './explain';
-import { play, setGameSpeed, setQuietAtSpeed, setSoundEnabled, setSoundVolume, soundFor } from '../ui/sound';
+import { play, setGameSpeed, setQuietAtSpeed, setSoundEnabled, setSoundVolume, siteSound, soundFor } from '../ui/sound';
 import { setMasterVolume } from '../ui/mixer';
 import { loadAudioPrefs, moodFor, music, saveAudioPrefs, type AudioPrefs } from '../ui/music';
 import type { MapNetwork, MapRipple } from '../ui/map/MapView';
@@ -477,7 +477,13 @@ export default function Shell({ initial, onMenu }: { initial: SimState; onMenu: 
   const ready = readiness(state);
   const select = (id: string | null) => {
     setSelected(id);
-    if (id) setPanel('site');
+    if (id) {
+      setPanel('site');
+      // The place's own sound (21.0): a hammer at a steelworks, steam at a refinery, a horn at a port.
+      const kind = state.sites[id]?.plantKind ?? SITE_BY_ID[id]?.kind;
+      const snd = kind ? siteSound(kind) : null;
+      if (snd && id !== selected) play(snd);
+    }
   };
   const showMaterial = (m: MaterialId) => {
     setMaterial(m);

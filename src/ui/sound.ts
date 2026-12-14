@@ -210,6 +210,34 @@ export const sfx = {
     strike(880, 0, 0.022, 0.8);
     strike(880, 0.16, 0.016, 0.6);
   },
+  // A sound family per kind of site (21.0), heard when you select one: what the place sounds like.
+  /** Heavy industry: a drop hammer on steel, and its ring. */
+  siteHeavy: () => {
+    noise(0, 0.06, 180, 0.05, 0.8, 'lowpass');
+    strike(165, 0.01, 0.022, 0.7);
+  },
+  /** Chemistry: a valve letting off steam. */
+  siteChem: () => noise(0, 0.32, 4200, 0.03, 0.7, 'highpass'),
+  /** Extraction: a muffled blast underground. */
+  siteDig: () => {
+    noise(0, 0.22, 90, 0.07, 0.7, 'lowpass');
+    tone(55, 0, 0.3, 'sine', 0.04, 38);
+  },
+  /** Electronics: two quick tones from a test bench. */
+  siteChip: () => {
+    tone(1320, 0, 0.06, 'square', 0.012, undefined, 3000);
+    tone(1760, 0.08, 0.07, 'square', 0.012, undefined, 3000);
+  },
+  /** The forces: a radio squelch. */
+  siteBase: () => {
+    noise(0, 0.08, 1800, 0.03, 2.5);
+    tone(900, 0.02, 0.06, 'square', 0.008, 600, 2400);
+  },
+  /** Transport: a distant horn. */
+  siteDock: () => {
+    tone(98, 0, 0.55, 'sawtooth', 0.02, undefined, 500);
+    tone(123.5, 0, 0.55, 'sawtooth', 0.016, undefined, 500);
+  },
   /** The rival fields a weapon: low brass, swelling. */
   rival: () => {
     brass(73.4, 0, 1.1, 0.04);
@@ -221,10 +249,10 @@ export type SoundId = keyof typeof sfx;
 
 /** How weighty each sound is: a lesser sound never cuts across a weightier one just played. */
 const PRIORITY: Record<SoundId, number> = {
-  click: 0, commit: 1, refused: 1, dismissal: 9, speed: 1, pause: 1, resume: 1, month: 2, done: 3, success: 3, moment: 5, decision: 4, failure: 4, crowd: 5, spy: 5, cyber: 5, fanfare: 5, alert: 6, blackout: 7, rival: 8, alarm: 9,
+  click: 0, siteHeavy: 0, siteChem: 0, siteDig: 0, siteChip: 0, siteBase: 0, siteDock: 0, commit: 1, refused: 1, dismissal: 9, speed: 1, pause: 1, resume: 1, month: 2, done: 3, success: 3, moment: 5, decision: 4, failure: 4, crowd: 5, spy: 5, cyber: 5, fanfare: 5, alert: 6, blackout: 7, rival: 8, alarm: 9,
 };
 /** The least time, in real milliseconds, before the same sound plays again. */
-const COOLDOWN: Partial<Record<SoundId, number>> = { click: 40, commit: 120, refused: 200, speed: 60, pause: 150, resume: 150, month: 20000 };
+const COOLDOWN: Partial<Record<SoundId, number>> = { click: 40, siteHeavy: 150, siteChem: 150, siteDig: 150, siteChip: 150, siteBase: 150, siteDock: 150, commit: 120, refused: 200, speed: 60, pause: 150, resume: 150, month: 20000 };
 const EVENT_COOLDOWN = 1500;
 /** After an event sound, lesser sounds wait this long (so a burst of news at 8× is one sound, not a chord). */
 const HOLD = 700;
@@ -274,4 +302,17 @@ export function soundFor(text: string, tone: string): SoundId | null {
   if (/^Research complete|opens to traffic|opens and starts|is fitted out|opens its doors|is finished:|finishes its resilience|is complete:|line installed/i.test(text) || /^Accepted: /.test(text)) return 'done';
   if (/A decision is waiting/.test(text)) return 'decision';
   return null;
+}
+
+/** The sound of each kind of site (21.0), played when one is selected; none for kinds that make no sound of their own. */
+const SITE_SOUND: Partial<Record<string, SoundId>> = {
+  arsenal: 'siteHeavy', steelworks: 'siteHeavy', smelter: 'siteHeavy', motors: 'siteHeavy', demil: 'siteHeavy',
+  refinery: 'siteChem', chemical: 'siteChem', explosives: 'siteChem',
+  mine: 'siteDig', quarry: 'siteDig', well: 'siteDig', forestry: 'siteDig',
+  fab: 'siteChip', components: 'siteChip', testRange: 'siteChip',
+  adBase: 'siteBase', artillery: 'siteBase', airBase: 'siteBase',
+  port: 'siteDock', depot: 'siteDock', airfield: 'siteDock', foreign: 'siteDock',
+};
+export function siteSound(kind: string): SoundId | null {
+  return SITE_SOUND[kind] ?? null;
 }

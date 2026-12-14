@@ -83,7 +83,9 @@ Every colour has an Okabe–Ito twin for the colour-blind palette (Settings, Dis
   and level (21.0).
 - **The Forge signature** (21.0): an original four-note figure on bronze (D, A, G, high D) for big moments and a term
   served; the same figure turning minor over low brass for a dismissal.
-- **Orders:** a stamp when an order goes out, a dull double knock when it is refused. The bed is the distant roar of
+- **Orders:** a stamp when an order goes out, a dull double knock when it is refused.
+- **Places:** selecting a site plays its kind's sound: a drop hammer for heavy industry, steam for chemistry, a
+  muffled blast for extraction, test-bench tones for electronics, a radio squelch for the forces, a horn for transport. The bed is the distant roar of
   furnaces and a drop forge across the valley.
 - **Mix:** one context with music and effect buses into a master compressor. Music dips 4–7 dB under important
   sounds. At 4× and 8× routine news is left to the log.
