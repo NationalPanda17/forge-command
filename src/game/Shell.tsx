@@ -96,7 +96,7 @@ function markersFor(s: SimState, showPlots: boolean): Record<string, MapMarker> 
         out[site.id] = { tone: 'idle', hidden: !showPlots };
         continue;
       }
-      out[site.id] = { tone: site.status === 'building' ? 'idle' : tone, kind: site.plantKind, name: site.plantName };
+      out[site.id] = { tone: site.status === 'building' ? 'build' : tone, kind: site.plantKind, name: site.plantName };
       continue;
     }
     out[site.id] = { tone, badge, pulse: s.crisis?.phase === 'active' && def.region === s.crisis.region && (def.kind === 'adBase' || def.kind === 'airBase' || def.kind === 'artillery') };

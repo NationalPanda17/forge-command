@@ -28,8 +28,10 @@
 - **The advisor answers the Committee's ask.** The round the Committee asked you to raise stays on the advisor's list
   until it reaches the asked level, and the card says what was asked.
 - **Town windows light up** when the Night layer is on.
+- **Construction sites:** a plant being built stands under scaffolding with a tower crane, instead of looking idle.
 - **Big moments look the part:**
   - The Newspaper is a printed page: cream newsprint, a serif masthead, column rules and a drop cap.
+  - The site panel shows the site's own building.
   - The term report strikes your grade as a medal: gold, silver or bronze, or cracked iron for an F.
   - Committee members at the hearing have portrait plates on their faction's colour.
 - **Sound:**

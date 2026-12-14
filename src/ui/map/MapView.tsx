@@ -13,7 +13,7 @@ import { TownsLayer } from './towns';
 // ---------- Public types ----------
 
 export interface MapMarker {
-  tone?: 'ok' | 'warn' | 'bad' | 'idle';
+  tone?: 'ok' | 'warn' | 'bad' | 'idle' | 'build';
   badge?: string;
   pulse?: boolean;
   /** Not drawn at all. */
@@ -103,7 +103,7 @@ const ROAD = 'rgba(196, 189, 174, 0.8)';
 export const MODE_COLOR: Record<string, string> = { rail: '#d3dae4', road: '#e6ddc8', sea: '#a9c7dc', air: '#d6cdf0' };
 /** Freight flows when zoomed out: one neutral warm grey for every mode (the dash pattern tells them apart). */
 const FLOW_COLOR = 'rgba(214, 206, 190, 0.8)';
-const TONE_COLOR: Record<NonNullable<MapMarker['tone']>, string> = { ok: ops('green'), warn: ops('amber'), bad: ops('red'), idle: ops('dim') };
+const TONE_COLOR: Record<NonNullable<MapMarker['tone']>, string> = { ok: ops('green'), warn: ops('amber'), bad: ops('red'), idle: ops('dim'), build: ops('dim') };
 const OWNER_COLOR: Record<SiteDef['owner'], string> = { state: ops('cyan'), private: ops('text'), foreign: ops('violet') };
 // Regions have muted hues of their own: amber, green and red are for command and status, never for territory.
 const REGION_COLOR: Record<RegionId, string> = { north: '#86a2c8', coast: '#72b2b4', east: '#bfa07c', isles: '#a497c6', central: '#93a6b8' };
@@ -1819,6 +1819,7 @@ export function MapLegend({ className = 'panel p-3' }: { className?: string }) {
               ['warn', 'Short of something: amber light'],
               ['bad', 'Down: red glow'],
               ['idle', 'Idle: faded'],
+              ['build', 'Being built: scaffolding and a crane'],
             ] as const
           ).map(([t, l]) => (
             <div key={t} className="flex items-center gap-2 text-ops-text">

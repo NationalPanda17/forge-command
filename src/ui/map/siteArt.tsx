@@ -319,7 +319,7 @@ function Building({ kind, smoke }: { kind: SiteKind; smoke: boolean }) {
 /** The kinds that burn or make something, and so smoke while they work. */
 const SMOKY = new Set<SiteKind>(['arsenal', 'components', 'motors', 'steelworks', 'smelter', 'refinery', 'explosives', 'demil', 'foreign']);
 
-export type SiteTone = 'ok' | 'warn' | 'bad' | 'idle';
+export type SiteTone = 'ok' | 'warn' | 'bad' | 'idle' | 'build';
 
 /**
  * A site drawn as a building of its kind, on a pad that shows its owner (a square plate for yours, a round one for a
@@ -327,7 +327,7 @@ export type SiteTone = 'ok' | 'warn' | 'bad' | 'idle';
  */
 export function SiteArt({ kind, size, tone, owner, rim, still = false }: { kind: SiteKind; size: number; tone?: SiteTone; owner: 'state' | 'private' | 'foreign'; rim: string; /** No smoke (the map key). */ still?: boolean }) {
   const s = size / 32;
-  const working = !still && tone !== 'bad' && tone !== 'idle';
+  const working = !still && tone !== 'bad' && tone !== 'idle' && tone !== 'build';
   const pad =
     owner === 'state' ? (
       <rect x={-15.5} y={-5} width={31} height={20} rx={3} />
@@ -344,9 +344,25 @@ export function SiteArt({ kind, size, tone, owner, rim, still = false }: { kind:
       <g fill="rgba(10, 16, 26, 0.78)" stroke={rim} strokeOpacity={0.55} strokeWidth={1.1}>
         {pad}
       </g>
-      <g opacity={tone === 'idle' ? 0.5 : 1}>
+      <g opacity={tone === 'idle' ? 0.5 : tone === 'build' ? 0.42 : 1}>
         <Building kind={kind} smoke={working && SMOKY.has(kind)} />
       </g>
+      {/* A site being built (21.0): scaffolding over the half-made building, and a tower crane beside it. */}
+      {tone === 'build' && (
+        <g fill="none" strokeLinecap="square">
+          <g stroke="#c9a467" strokeWidth={0.9} strokeOpacity={0.9}>
+            <path d="M-11 9V-5M-3 9V-5M5 9V-5M-11 -5H5M-11 2H5M-11 9L-3 2L5 9M-11 2L-3 -5L5 2" />
+          </g>
+          <g stroke="#e8b440" strokeWidth={1.2}>
+            <path d="M10 11V-15" />
+            <path d="M3 -14H20" />
+            <path d="M10 -15L14 -19L20 -14" strokeWidth={0.8} />
+            <path d="M17 -14V-7" strokeWidth={0.6} />
+          </g>
+          <rect x={15.6} y={-7} width={2.8} height={2.2} fill="#e8b440" />
+          <rect x={1.8} y={-15.2} width={3} height={2.6} fill="#e8b440" />
+        </g>
+      )}
       {(tone === 'warn' || tone === 'bad') && (
         <g>
           <circle cx={13} cy={-12} r={3.6} fill="rgba(6, 11, 20, 0.9)" />
