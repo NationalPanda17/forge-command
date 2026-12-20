@@ -209,7 +209,7 @@ function Title({ onStart, autoPause, setAutoPause }: { onStart: (s: SimState) =>
               </div>
             </>
           ) : mode === 'tutorial' ? (
-            <p className="text-ops-text">{SCENARIOS.tutorial.blurb} A coach card walks you through the map, the plan, the markets and the Board, one step at a time.</p>
+            <p className="text-ops-text">{SCENARIOS.tutorial.blurb} A coach card walks you through the map, the plan, the markets and your decisions, one step at a time.</p>
           ) : (
             <>
               <p className="text-ops-text">

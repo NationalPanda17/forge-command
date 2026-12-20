@@ -10,6 +10,7 @@ import { money, pct } from '../ui/format';
 import { PAY_DEAL, payDealCost, surgeBanned, unionTowns } from '../sim/unions';
 import { TEMPERS } from '../sim/cast';
 import { dateLabel } from './useSim';
+import Portrait from './Portrait';
 
 export default function TownsPanel({ state, act, onSite }: { state: SimState; act: (a: SimAction) => void; onSite: (id: string) => void }) {
   const plants = SITES.filter((d) => d.owner === 'state' && state.sites[d.id].processes.length > 0 && state.sites[d.id].status !== 'closed');
@@ -28,7 +29,7 @@ export default function TownsPanel({ state, act, onSite }: { state: SimState; ac
       )}
       {state.communities.permits.length > 0 && (
         <p className="text-ops-amber">
-          Waiting on a permit: {state.communities.permits.map((p) => `${p.kind === 'plant' ? SITE_BY_ID[p.target]?.name ?? 'a plant' : 'a rail link'} (${CITIES[p.town].name})`).join(', ')}. The decision is on the Board.
+          Waiting on a permit: {state.communities.permits.map((p) => `${p.kind === 'plant' ? SITE_BY_ID[p.target]?.name ?? 'a plant' : 'a rail link'} (${CITIES[p.town].name})`).join(', ')}. The decision is waiting under Decisions.
         </p>
       )}
       <section>
@@ -86,8 +87,12 @@ export default function TownsPanel({ state, act, onSite }: { state: SimState; ac
                     </div>
                     <Bar ratio={u.strength / 100} tone={u.strength >= 70 ? 'bg-ops-red' : u.strength >= 50 ? 'bg-ops-amber' : 'bg-ops-cyan'} title="Union strength: at 50 or more it strikes rather than working to rule" />
                     {leader && (
-                      <p className="mt-0.5 text-[10px] text-ops-dim">
+                      <p className="mt-1 flex items-center gap-1.5 text-[10px] text-ops-dim">
+                        {/* The union leader's face (21.0), as for the Committee and the managers. */}
+                        <Portrait name={leader.name} size={20} />
+                        <span>
                         Led by <span className="text-ops-text">{leader.name}</span>, a <span className={leader.temper === 'firebrand' ? 'text-ops-amber' : 'text-ops-text'}>{TEMPERS[leader.temper].name.toLowerCase()}</span>.
+                        </span>
                       </p>
                     )}
                   </>

@@ -28,6 +28,17 @@ export function processRate(_s: SimState, site: SiteState, p: ProcessState): num
   return (p.capacity * p.maturity + ramping) * RUN_FACTOR[p.run] * staff * disruption * cond;
 }
 
+/**
+ * Whole days a plant's stock of one input lasts at a given daily output (21.0). Inputs are drawn for the gross amount,
+ * output / (1 - scrap), as the day's tick does. Rounded down: a part that runs out tomorrow shows 0 days, never 1. Every
+ * screen that shows days of a part uses this, so the same fact never shows as two numbers.
+ */
+export function inputDays(stock: number, rate: number, perUnit: number, scrap: number): number {
+  const use = (Math.max(1e-9, rate) / Math.max(0.01, 1 - scrap)) * perUnit;
+  if (perUnit <= 0) return Infinity;
+  return Math.floor(stock / use + 1e-9);
+}
+
 export function crewNeed(site: SiteState): number {
   const def = SITE_BY_ID[site.id];
   if (!site.processes.length) return def.crew;

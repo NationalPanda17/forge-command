@@ -103,25 +103,33 @@ export function advise(s: SimState, limit = 6): Advice[] {
     add({ id: `counter-${k.id}`, priority: soon <= 0 ? 90 : 80, tone: soon <= 0 ? 'bad' : 'warn', title: `Research ${COUNTER_NAMES[d.counter]}`, why: `${d.name} ${soon <= 0 ? 'are in the field' : `arrive in about ${Math.ceil(soon / 30)} month${soon > 30 ? 's' : ''}`}. ${d.effect}`, action: ok(s, a) ? a : undefined, panel: 'intel' });
   }
 
-  // Rounds heading for trouble: fix the tightest link under them.
+  // Rounds heading for trouble: fix the tightest link under them. The round the Committee asked you to raise (21.0)
+  // counts as trouble until it reaches the asked level, whatever else it is doing.
+  const asked = s.strategy.ask?.kind === 'reserve' ? s.strategy.ask : null;
   for (const line of FINISHED as LineId[]) {
     if (!s.lines[line].unlocked || reserveTarget(s, line) <= 0) continue;
     const when = monthsTo(s, line, 0.5, 9);
     const level = nationalStock(s, line) / reserveTarget(s, line);
-    if (when === null && level >= 0.5) continue;
+    const forAsk = asked?.line === line && level < asked.target;
+    if (when === null && level >= 0.5 && !forAsk) continue;
     const b = bottleneck(s, line, bal);
     const name = MATERIALS[line].name;
-    const urgency = when === null ? 70 : 88 - when * 2;
+    const trouble = when !== null || level < 0.5;
+    // Answering the Committee's ask ranks a little higher, and the card says so.
+    const urgency = (when === null ? 70 : 88 - when * 2) + (forAsk ? 6 : 0);
+    const tone: Advice['tone'] = trouble ? 'bad' : 'warn';
+    const state = when ? `falls below half of target in ${when} month${when > 1 ? 's' : ''}` : level < 0.5 ? 'is below half of target' : `is at ${Math.round(level * 100)}% of target`;
+    const askNote = forAsk ? ` The Committee asked for ${Math.round(asked!.target * 100)}%.` : '';
     if (b && b.material !== line && b.top && SITE_BY_ID[b.top].owner === 'private') {
       const k = s.sites[b.top].processes.findIndex((p) => RECIPES[p.recipe].output === b.material);
       const a: SimAction = { type: 'invest', site: b.top, process: k };
-      add({ id: `fund-${line}`, priority: urgency, tone: 'bad', title: `Fund ${SITE_BY_ID[b.top].name}`, why: `${name} ${when ? `falls below half of target in ${when} month${when > 1 ? 's' : ''}` : 'is below half of target'}, and ${MATERIALS[b.material].name.toLowerCase()} is the tightest link under it (${Math.round(b.ratio * 100)}% of demand).`, action: k >= 0 && ok(s, a) ? a : undefined, site: b.top, material: b.material });
+      add({ id: `fund-${line}`, priority: urgency, tone, title: `Fund ${SITE_BY_ID[b.top].name}`, why: `${name} ${state}, and ${MATERIALS[b.material].name.toLowerCase()} is the tightest link under it (${Math.round(b.ratio * 100)}% of demand).${askNote}`, action: k >= 0 && ok(s, a) ? a : undefined, site: b.top, material: b.material });
     } else {
       const arsenal = SITES.find((d) => d.owner === 'state' && d.processes.some((p) => p.recipe === line));
       const idx = arsenal ? s.sites[arsenal.id].processes.findIndex((p) => p.recipe === line) : -1;
       const p = arsenal ? s.sites[arsenal.id].processes[idx] : undefined;
       const a: SimAction | undefined = arsenal && p ? (p.run === 'idle' || p.run === 'single' ? { type: 'setRun', site: arsenal.id, process: idx, run: 'normal' } : { type: 'expand', site: arsenal.id, process: idx }) : undefined;
-      add({ id: `line-${line}`, priority: urgency, tone: 'bad', title: arsenal && p && (p.run === 'idle' || p.run === 'single') ? `Put ${name} back on two shifts` : `Expand the ${name} line`, why: `${name} ${when ? `falls below half of target in ${when} month${when > 1 ? 's' : ''}` : 'is below half of target'}, and the arsenal line itself is the limit.`, action: a && ok(s, a) ? a : undefined, site: arsenal?.id, material: line });
+      add({ id: `line-${line}`, priority: urgency, tone, title: arsenal && p && (p.run === 'idle' || p.run === 'single') ? `Put ${name} back on two shifts` : `Expand the ${name} line`, why: `${name} ${state}, and the arsenal line itself is the limit.${askNote}`, action: a && ok(s, a) ? a : undefined, site: arsenal?.id, material: line });
     }
   }
 

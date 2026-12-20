@@ -19,6 +19,7 @@ import { tr } from '../sim/worldgen';
 import { useState } from 'react';
 import { Icon } from '../ui/icons';
 import { momentIcon } from '../ui/kinds';
+import GradeSeal from './GradeSeal';
 
 const GRADE_TONE = { A: 'text-ops-green', B: 'text-ops-cyan', C: 'text-ops-amber', D: 'text-ops-amber', F: 'text-ops-red' } as const;
 
@@ -63,7 +64,9 @@ export default function TermReport({ state, onClose, onMenu, onSecondTerm }: { s
           </div>
           <div className="text-center">
             <div className="label">Grade</div>
-            <div className={`font-sans text-5xl font-bold leading-tight ${GRADE_TONE[r.grade]}`}>{r.grade}</div>
+            <div className="flex justify-center py-1">
+              <GradeSeal grade={r.grade} />
+            </div>
             <div className="text-ops-dim">score {r.score}</div>
             <div className="text-[10px] text-ops-dim" title="How well you met the Committee's mandate, and its average confidence in you over the term">
               mandate {Math.round(r.mandate * 100)}% · confidence {Math.round(r.avgConfidence)}

@@ -4,7 +4,7 @@ import { TRAITS } from '../sim/cast';
 import { REPLACE_DAYS, REPLACE_GAIN, replaceCost } from '../sim/scenarios';
 import { CONTRACT_DISCOUNT, expandCost, investCost, qualifyCost, refurbishCost, repairCost, validate, type SimAction } from '../sim/actions';
 import { BASE_LINES } from '../sim/fight';
-import { baseDailyDraw, crewNeed, inbound, inputRates, lotQty, processRate } from '../sim/selectors';
+import { baseDailyDraw, crewNeed, inbound, inputDays, inputRates, lotQty, processRate } from '../sim/selectors';
 import type { RunLevel, SimState } from '../sim/types';
 import { MATERIALS, RECIPES, REGIONS, SITE_BY_ID, type LineId, type MaterialId } from '../sim/world';
 import { Bar, Btn, Chip, NumberInput, Segmented } from '../ui/kit';
@@ -16,6 +16,8 @@ import { Explain } from '../ui/Explain';
 import { rateWhy } from './explain';
 import { money, qty } from '../ui/format';
 import { controllerOf } from '../sim/hotseat';
+import { SiteArt } from '../ui/map/siteArt';
+import Portrait from './Portrait';
 
 const OWNER = { state: 'Yours', private: 'Private company', foreign: 'Foreign supplier' } as const;
 
@@ -73,8 +75,16 @@ export default function SitePanel({ state, siteId, act, onMaterial }: { state: S
   return (
     <div className="space-y-3 p-3 text-[11px]">
       <header>
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 className="font-sans text-[18px] font-semibold text-white">{site.plantName ?? def.name}</h2>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            {/* The place itself (21.0): the same building the map draws, at plate size. */}
+            {def.kind !== 'plot' && (
+              <svg width={42} height={38} viewBox="-20 -20 40 37" aria-hidden="true" className="shrink-0 rounded-sm bg-black/25">
+                <SiteArt kind={site.plantKind ?? def.kind} size={30} owner={def.owner} rim={mine ? 'rgb(var(--ops-amber))' : def.owner === 'foreign' ? 'rgb(var(--ops-violet))' : 'rgb(var(--ops-dim))'} tone={site.status !== 'active' ? 'bad' : 'ok'} />
+              </svg>
+            )}
+            <h2 className="min-w-0 font-sans text-[18px] font-semibold text-white">{site.plantName ?? def.name}</h2>
+          </div>
           <Chip tone={mine ? 'border-ops-amber/60 text-ops-amber' : def.owner === 'foreign' ? 'border-ops-violet/60 text-ops-violet' : 'border-ops-line text-ops-dim'}>{OWNER[def.owner]}</Chip>
         </div>
         <div className="text-[10px] text-ops-dim">
@@ -92,6 +102,10 @@ export default function SitePanel({ state, siteId, act, onMaterial }: { state: S
         <p className="mt-1 text-ops-text">{def.blurb}</p>
         {state.cast?.managers[siteId] && (
           <p className="mt-1 text-ops-dim">
+            {/* The manager's face (21.0): the same portrait plates as the Committee's, on a plain plate. */}
+            <span className="float-left mr-2 mt-0.5">
+              <Portrait name={state.cast.managers[siteId].name} size={26} />
+            </span>
             Run by <span className="text-white">{state.cast.managers[siteId].name}</span>,{' '}
             <span className="text-ops-cyan">{TRAITS[state.cast.managers[siteId].trait].name.toLowerCase()}</span>, level {state.cast.managers[siteId].level} · loyalty {Math.round(state.cast.managers[siteId].loyalty)}. {TRAITS[state.cast.managers[siteId].trait].blurb}
           </p>
@@ -157,7 +171,7 @@ export default function SitePanel({ state, siteId, act, onMaterial }: { state: S
                     // first, with a mark as well as a colour so a short part stands out in either palette.
                     const rate = Math.max(1e-6, processRate(state, site, p));
                     const rows = (Object.entries(rec.inputs) as [MaterialId, number][])
-                      .map(([m2, q]) => ({ m2, q, days: (site.stock[m2] ?? 0) / Math.max(1e-6, rate * q) }))
+                      .map(([m2, q]) => ({ m2, q, days: inputDays(site.stock[m2] ?? 0, rate, q, rec.scrap) }))
                       .sort((x, y) => x.days - y.days);
                     return (
                       <div className="mt-1">
@@ -171,7 +185,7 @@ export default function SitePanel({ state, siteId, act, onMaterial }: { state: S
                                   {qty(q)} <MatLink m={m2} />
                                 </span>
                                 <span className={`whitespace-nowrap ${tone}`} title="Days of this part in stock here, at today's rate">
-                                  {mark} {days >= 99 ? '99+' : Math.floor(days)}d
+                                  {mark} {days >= 99 ? '99+' : days}d
                                 </span>
                               </li>
                             );

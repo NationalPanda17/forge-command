@@ -33,7 +33,9 @@ falls out of step from that day on. Where the TypeScript draws before checking a
 
 - The simulation calls `Math.round` about 200 times. JavaScript rounds halves toward positive infinity:
   `Math.round(2.5) = 3` and `Math.round(-2.5) = −2`. C++'s `std::round(−2.5)` is −3.
-- The port must use one helper that matches JavaScript: `floor(x + 0.5)`.
+- The port must use one helper that matches JavaScript: `f = floor(x); return x - f >= 0.5 ? f + 1 : f`. Not
+  `floor(x + 0.5)`: that addition rounds first, so it gives 1 for 0.49999999999999994 where JavaScript gives 0 (found
+  by the port's tests against recorded values).
 - Values written as `Math.round(x × 100) / 100` must be computed exactly that way, not with a different decimal
   routine.
 - `Math.hypot` (`world.ts`, `towns.ts`) is not guaranteed bit-exact across libraries. Its results feed distances, and

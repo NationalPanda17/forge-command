@@ -5,8 +5,8 @@ import { REQUESTS, requestOdds, support, type RequestLevel } from '../sim/hearin
 import { FACTIONS } from '../sim/strategy';
 import type { SimState } from '../sim/types';
 import { Btn, Chip, ChoiceCard, ChoiceOption } from '../ui/kit';
-import { Icon } from '../ui/icons';
 import { pct } from '../ui/format';
+import Portrait from './Portrait';
 
 const SWAY_WORD = (v: number) => (v >= 5 ? 'pleased' : v > 0 ? 'warmer' : v <= -5 ? 'angry' : 'cooler');
 
@@ -36,7 +36,7 @@ export function Hearing({ state, act }: { state: SimState; act: (a: SimAction) =
                 tone={chosen ? 'quiet' : 'amber'}
                 eyebrow={`Question ${i + 1} of ${h.questions.length}`}
                 right={FACTIONS[q.faction].name}
-                icon={<Icon name="people" size={16} />}
+                icon={<Portrait name={q.member} faction={q.faction} />}
                 title={q.member}
               >
                 <p className="mt-1 text-[12px] text-ops-text">“{q.text}”</p>

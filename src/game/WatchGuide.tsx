@@ -26,7 +26,7 @@ interface Watch {
 
 export function watchList(s: SimState): Watch[] {
   const out: Watch[] = [];
-  if (s.strategy.decisions.length) out.push({ tone: 'warn', text: `${s.strategy.decisions.length} decision${s.strategy.decisions.length > 1 ? 's' : ''} waiting on the Board tab.`, panel: 'strategy' });
+  if (s.strategy.decisions.length) out.push({ tone: 'warn', text: `${s.strategy.decisions.length} decision${s.strategy.decisions.length > 1 ? 's' : ''} waiting (Decisions tab).`, panel: 'strategy' });
   if (s.crisis) out.push({ tone: s.crisis.phase === 'active' ? 'bad' : 'warn', text: `${s.crisis.name}: ${s.crisis.phase === 'warning' ? 'raise the depot target in' : 'keep feeding'} ${REGIONS[s.crisis.region].name}.`, panel: 'logistics' });
   // Your plants: what is holding them back.
   for (const def of SITES.filter((x) => x.owner === 'state' && s.sites[x.id].processes.length && s.sites[x.id].status !== 'closed')) {
@@ -76,7 +76,7 @@ export function watchList(s: SimState): Watch[] {
     const u = s.unions.towns[i];
     if (u.strength >= 70) out.push({ tone: 'warn', text: `The union in ${CITIES[i].name} is strong (${Math.round(u.strength)}): a refused claim there means a strike that can spread. A pay deal cools it (Towns tab).`, panel: 'towns' });
   }
-  for (const p of s.promises ?? []) if (p.due - s.day <= 60) out.push({ tone: 'warn', text: `Promise due in ${Math.max(0, Math.ceil((p.due - s.day) / 30))} month${p.due - s.day > 30 ? 's' : ''}: ${p.text} (Board tab).`, panel: 'strategy' });
+  for (const p of s.promises ?? []) if (p.due - s.day <= 60) out.push({ tone: 'warn', text: `Promise due in ${Math.max(0, Math.ceil((p.due - s.day) / 30))} month${p.due - s.day > 30 ? 's' : ''}: ${p.text} (Decisions tab).`, panel: 'strategy' });
   for (const n of supplierNations()) {
     const v = s.diplomacy?.nations[n] ?? 50;
     if (v < 35 && !guaranteed(s, n)) out.push({ tone: 'warn', text: `Relations with the ${n} are cold (${Math.round(v)}): export bans are likelier. Send a trade mission (Allies tab).`, panel: 'allies' });
@@ -132,7 +132,7 @@ export function watchList(s: SimState): Watch[] {
     out.push({ tone: k.fielded <= s.day ? 'bad' : 'warn', text: `${d.name}: ${k.fielded <= s.day ? 'in the field' : `expected in ${Math.ceil((k.fielded - s.day) / 30)} months`}, and not yet countered (Intel tab).`, panel: 'intel' });
   }
   for (const p of s.programmes ?? []) if (p.misses > 0) out.push({ tone: 'warn', text: `${MATERIALS[p.line].name} programme: ${p.misses} missed month${p.misses > 1 ? 's' : ''}. Three cancel it.`, panel: 'policy', material: p.line });
-  if (!s.strategy.research.active) out.push({ tone: 'info', text: 'Your engineers are idle (Board tab).', panel: 'strategy' });
+  if (!s.strategy.research.active) out.push({ tone: 'info', text: 'Your engineers are idle (Decisions tab).', panel: 'strategy' });
   const rank = { bad: 0, warn: 1, info: 2 } as const;
   return out.sort((a, b) => rank[a.tone] - rank[b.tone]).slice(0, 30);
 }

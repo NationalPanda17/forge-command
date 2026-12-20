@@ -9,6 +9,7 @@ import { MATERIALS, SITES, type LineId } from '../sim/world';
 import { Bar, Btn } from '../ui/kit';
 import { money } from '../ui/format';
 import { dateLabel } from './useSim';
+import Flag from './Flag';
 
 const tone = (v: number) => (v >= 65 ? 'bg-ops-green' : v >= 40 ? 'bg-ops-cyan' : 'bg-ops-amber');
 
@@ -35,8 +36,11 @@ export default function AlliesPanel({ state, act }: { state: SimState; act: (a: 
     const co: SimAction = { type: 'coproduce', ally: a, line: coLine };
     return (
       <li key={a} className="space-y-1 rounded border border-ops-line/60 p-2">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <span className="text-white">{ALLIES[a].name}</span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="flex min-w-0 items-center gap-1.5 text-white">
+            <Flag name={ALLIES[a].name} />
+            {ALLIES[a].name}
+          </span>
           <span className="text-ops-dim">relations {Math.round(v)}</span>
         </div>
         <Bar ratio={v / 100} tone={tone(v)} title="Relations, 0 to 100" />
@@ -97,8 +101,11 @@ export default function AlliesPanel({ state, act }: { state: SimState; act: (a: 
             const guarantee: SimAction = { type: 'supplyGuarantee', nation: n };
             return (
               <li key={n} className="space-y-1 rounded border border-ops-line/60 p-2">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="text-white">{n}</span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex min-w-0 items-center gap-1.5 text-white">
+                    <Flag name={n} />
+                    {n}
+                  </span>
                   <span className={banned.length ? 'text-ops-red' : guaranteed(state, n) ? 'text-ops-green' : 'text-ops-dim'}>
                     {banned.length ? `export ban · ${Math.round(Math.max(...banned.map((x) => state.sites[x.id].embargoDays)) / 7)} weeks left` : guaranteed(state, n) ? `guaranteed until ${dateLabel(d.guarantees[n])}` : `relations ${Math.round(v)}`}
                   </span>

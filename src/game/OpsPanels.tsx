@@ -10,6 +10,7 @@ import { Bar, Btn, COLORS, LineChart, Segmented } from '../ui/kit';
 import { tr } from '../sim/worldgen';
 import { messageDot, messageTone, money, pct, qty } from '../ui/format';
 import { dateLabel, monthLabel2 } from './useSim';
+import Portrait from './Portrait';
 
 const linesOf = (s: SimState) => FINISHED.filter((l) => s.lines[l as LineId].unlocked) as LineId[];
 
@@ -285,7 +286,10 @@ export function MoneyPanel({ state, act }: { state: SimState; act: (a: SimAction
       <section className="space-y-2 rounded border border-ops-line/60 p-2">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <span className="label">Oversight</span>
-          <span className="text-[10px] text-ops-dim">{AUDITOR}</span>
+          <span className="flex items-center gap-1.5 text-[10px] text-ops-dim">
+            <Portrait name={AUDITOR.split(',')[0]} size={22} />
+            {AUDITOR}
+          </span>
         </div>
         <p className="text-ops-dim">
           Every six months the Auditor-General reviews your spending. Waste counts against you: premiums for buying without a contract, idle lines, ransoms, penalties, and suppliers quietly overbilling. A clean review earns the Committee's trust.
@@ -311,7 +315,7 @@ export function MoneyPanel({ state, act }: { state: SimState; act: (a: SimAction
             </tr>
           </tbody>
         </table>
-        {flagged.length > 0 && <p className="text-ops-red">Overbilling found at {flagged.map((c) => SITE_BY_ID[c.site].name).join(', ')}: a decision is waiting on the Board.</p>}
+        {flagged.length > 0 && <p className="text-ops-red">Overbilling found at {flagged.map((c) => SITE_BY_ID[c.site].name).join(', ')}: a decision is waiting under Decisions.</p>}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-[10px] text-ops-dim">
             {state.oversight.team ? `Your internal audit team costs ${money(teamUpkeep(state))} a month and checks every contract.` : 'An internal audit team finds overbilling within months and softens the Auditor-General’s findings.'}
