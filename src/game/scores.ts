@@ -57,8 +57,14 @@ export function loadTotals(): Totals {
   }
 }
 
-/** The key a finished term is filed under. */
-export const entryKey = (s: SimState) => `${s.seed}-${s.scenario}-${s.difficulty}-${s.day}-${s.term ?? 1}`;
+/** A new play-through's id (`runId`), given to a game as it is started from the title screen. */
+export const newRunId = (seed: number) => `${seed}-${Date.now()}`;
+
+/**
+ * The key a finished term is filed under. It ends with the play-through, so the same country played again to the same
+ * day is another game; a game from before play-throughs were told apart keeps its old key.
+ */
+export const entryKey = (s: SimState) => `${s.seed}-${s.scenario}-${s.difficulty}-${s.day}-${s.term ?? 1}${s.runId ? `-${s.runId}` : ''}`;
 
 /** Files a finished term once; returns the scoreboard, best first. */
 export function recordScore(s: SimState): ScoreEntry[] {

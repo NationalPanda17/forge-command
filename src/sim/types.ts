@@ -427,6 +427,11 @@ export interface SimState {
   career: CareerTerm[];
   /** Set when this campaign is a career (19.2): the id of its entry in the career record kept across games. */
   careerId?: string;
+  /**
+   * Tells one play-through from another in the record book, so that the same country played again to the same end is
+   * filed as another game. Set by the title screen as a game starts, never by the simulation. Absent in older saves.
+   */
+  runId?: string;
   /** A custom scenario's settings, when playing one. */
   custom: CustomScenario | null;
   /** Regional grids, power contracts and generators. */

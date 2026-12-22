@@ -82,6 +82,21 @@ describe('the record book', () => {
     expect(loadTotals().longestCareer).toBe(2);
   });
 
+  it('a game played again to the same end is filed again; the same game seen again is not', () => {
+    // The same seed played the same way ends on the same day with the same score: only the play-through differs.
+    const first = { ...finished(3), runId: 'first' };
+    const again = { ...finished(3), runId: 'again' };
+    recordScore(first);
+    recordScore(again);
+    recordScore(first);
+    recordScore(again);
+    expect(loadScores().map((e) => e.key)).toEqual([entryKey(first), entryKey(again)]);
+    expect(entryKey(first)).not.toBe(entryKey(again));
+    expect(loadTotals().terms).toBe(2);
+    // A game from before play-throughs were told apart keeps the key it was filed under.
+    expect(entryKey(finished(3))).toBe(`3-standard-normal-${first.day}-1`);
+  });
+
   it('sandbox games are not scored, and bests are kept per kind and difficulty', () => {
     const sb = { ...finished(5), mode: 'sandbox' as const };
     recordScore(sb);
