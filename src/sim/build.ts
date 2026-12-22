@@ -118,10 +118,16 @@ export function projectName(s: SimState, p: { kind: Project['kind']; target: str
       return 'Icebreaker for the Meric lanes';
     case 'harden':
       return `Resilience grant: ${SITE_BY_ID[p.target].name}`;
-    case 'automate':
-      return `Automation: ${RECIPES[s.sites[p.target].processes[p.process!].recipe].name} at ${SITE_BY_ID[p.target].name}`;
+    case 'automate': {
+      // Its plant may have been withdrawn since (a town objected): the line is gone, and only the place can be named.
+      const line = lineOf(s, p.target, p.process);
+      return line ? `Automation: ${RECIPES[line.recipe].name} at ${SITE_BY_ID[p.target].name}` : `Automation at ${SITE_BY_ID[p.target].name}`;
+    }
   }
 }
+
+/** The line an automation project is for, or undefined once its plant has been withdrawn. */
+const lineOf = (s: SimState, site: string, process?: number) => (process === undefined || process < 0 ? undefined : s.sites[site]?.processes[process]);
 
 export function startProject(s: SimState, kind: Project['kind'], target: string, process: number | undefined, feed: Feed): void {
   const cost = projectCost(s, kind, target, process);
@@ -163,10 +169,14 @@ export function buildDay(s: SimState, feed: Feed): void {
         s.network.hardened.push(p.target);
         feed(s, 'good', `${SITE_BY_ID[p.target].name} finishes its resilience works: spares, fire walls and backup power.`, p.target);
         break;
-      case 'automate':
-        s.sites[p.target].processes[p.process!].automated = true;
+      case 'automate': {
+        // A plant withdrawn while its line was being automated: the work ends with nothing to show.
+        const line = lineOf(s, p.target, p.process);
+        if (!line) break;
+        line.automated = true;
         feed(s, 'good', `${name} is complete: the line needs fewer hands and scraps less.`, p.target);
         break;
+      }
     }
   }
   setNetwork(s.network.built, s.network.upgrades);
