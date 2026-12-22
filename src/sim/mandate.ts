@@ -184,6 +184,17 @@ export function recordMandateMonth(s: SimState): void {
 }
 
 /**
+ * The readiness below which the Committee loses confidence in you whatever else goes well: the difficulty's floor,
+ * with the scenario's allowance and a little more in each later term. The explanation on screen quotes it from here.
+ */
+export function readinessFloor(s: SimState): number {
+  const c = T.confidence;
+  const offset = (c.scenarioOffset as Record<string, number>)[s.scenario] ?? 0;
+  const later = c.perLaterTerm * Math.min(3, (s.term ?? 1) - 1);
+  return c.floor[s.difficulty] + offset + later;
+}
+
+/**
  * The mandate's part of this month's change in confidence (the month being closed is `s.month`, already filled in).
  * Returns the gain or loss, and the readiness floor that keeps empty racks dangerous whatever else is going well.
  */
@@ -206,7 +217,7 @@ export function mandateConfidence(s: SimState, ready: number): { mandate: number
     const r = c.earnRamp;
     mandate *= Math.min(1, r.start + ((1 - r.start) * filed.length) / r.months);
   }
-  const floor = -Math.max(0, c.floor[d] + offset + later - ready) * c.floorGain;
+  const floor = -Math.max(0, readinessFloor(s) - ready) * c.floorGain;
   return { mandate, floor };
 }
 
