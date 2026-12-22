@@ -148,6 +148,9 @@ export function startSecondTerm(s: SimState, feed: Feed, boon?: BoonId): void {
   // The base budget is kept in starting money: each year's budget is it times the inflation the Committee passes on.
   s.strategy.baseBudget = Math.round(Math.max(s.strategy.baseBudget * rep, s.appropriation / inflationCover(s)));
   s.strategy.objectives = [];
+  // The budget rounds are filed by the term's fiscal year, which starts again at nought: left in place, last term's
+  // deals would stand for the new term's years, and no new round would be offered.
+  delete s.budgetDeals;
   s.termStartDay = s.day;
   feed(
     s,
