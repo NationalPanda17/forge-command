@@ -276,6 +276,10 @@ export function proposals(s: SimState, area: AutoArea, reserve = s.automation?.r
             }
           }
           if (level > t.expandBelow) return;
+          // One expansion at a time on a line. An expansion raises the plant's crew need at once and comes on
+          // stream over most of a year, so the line makes less at first; a second order on the strength of that
+          // lower output only deepens it. With money as the only brake, a richer treasury did worse than a poorer one.
+          if (p.ramp?.length) return;
           const soon = monthsTo(s, line, 0.85, 12) !== null || nationalStock(s, line) < reserveTarget(s, line) * 0.8;
           if (soon && money(500)) acts.push({ type: 'expand', site: def.id, process: i });
           // A line far below target expands at its real price with a margin (19.2): in later terms the chief of staff
