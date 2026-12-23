@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **The chief of staff orders one expansion at a time on an arsenal line.** It used to order another every week while
+  a line stayed short, with money as the only brake. An expansion raises the plant's crew need at once and comes on
+  stream over most of a year, so the line made less, which asked for more. A game that began with more money went
+  worse than one with less: from depots a fifth short, 7, 3, 15 and 27 of 40 countries dismissed at a treasury of 500,
+  700, 1,000 and 1,500; now 3, 1, 2 and 2. The standard game on Normal: 7 of 60 dismissed before, none now.
+  Six golden masters played by the chief of staff are re-recorded.
+
 ## 21.0.0: a game you can see (studio review Phase 1)
 
 - **Sites are drawn as buildings.** Every kind of site has its own small building:
