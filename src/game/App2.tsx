@@ -6,7 +6,7 @@ import { Icon, Insignia, type IconName } from '../ui/icons';
 import Skyline from './Skyline';
 import { lazyPart } from '../ui/lazyPart';
 import { SANDBOX_SETTINGS, SCENARIOS, migrate, newSim } from '../sim/setup';
-import { KIND_NAME, bests, loadScores, loadTotals } from './scores';
+import { KIND_NAME, bests, loadScores, loadTotals, newRunId } from './scores';
 import { CustomEditor } from './CustomEditor';
 import { DEFAULT_CUSTOM, type CustomScenario } from '../sim/custom';
 import { PRESETS } from '../sim/automation';
@@ -99,7 +99,9 @@ function Title({ onStart, autoPause, setAutoPause }: { onStart: (s: SimState) =>
     }
     lastScreen.current = screen;
   }, [screen]);
-  const begin = () => {
+  // Every game started here is a play-through of its own in the record book, whatever its seed.
+  const begin = () => beginWith((s) => onStart({ ...s, runId: newRunId(s.seed) }));
+  const beginWith = (onStart: (s: SimState) => void) => {
     const seedNum = seedFrom(seed || '0');
     if (mode === 'tutorial') return onStart(openCampaign(newSim({ seed: seedNum, scenario: 'tutorial' })));
     if (mode === 'story') return onStart(openCampaign(newSim({ seed: seedNum, difficulty, story: true, automation: autos })));
@@ -155,7 +157,10 @@ function Title({ onStart, autoPause, setAutoPause }: { onStart: (s: SimState) =>
     </div>
   );
   const kindOf = (s: SimState) => (s.story ? 'Story' : s.scenario === 'tutorial' ? 'Tutorial' : s.hotseat ? 'Two players' : s.mode === 'sandbox' ? 'Sandbox' : 'Campaign');
-  const startTutorial = () => onStart(openCampaign(newSim({ seed: seedFrom(seed || '0'), scenario: 'tutorial' })));
+  const startTutorial = () => {
+    const s = openCampaign(newSim({ seed: seedFrom(seed || '0'), scenario: 'tutorial' }));
+    onStart({ ...s, runId: newRunId(s.seed) });
+  };
   const earnedCount = ACHIEVEMENTS.filter((a) => earned[a.id]).length;
 
   const setup = (

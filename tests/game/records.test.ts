@@ -4,7 +4,7 @@ import { newSim } from '../../src/sim/setup';
 import { advanceDays, openCampaign } from '../../src/sim/tick';
 import { apply } from '../../src/sim/actions';
 import { MAX_SLOTS, deleteSlot, listSlots, loadSlot, saveSlot } from '../../src/game/saves';
-import { bests, entryKey, kindOf, loadScores, loadTotals, recordScore } from '../../src/game/scores';
+import { FILED_MAX, KEPT_SCORES, bests, entryKey, kindOf, loadFiled, loadScores, loadTotals, recordScore } from '../../src/game/scores';
 import { ACHIEVEMENTS, checkAchievements, loadAchievements } from '../../src/game/achievements';
 
 let store: Map<string, string>;
@@ -80,6 +80,46 @@ describe('the record book', () => {
     recordScore(s);
     expect(loadScores()).toHaveLength(2);
     expect(loadTotals().longestCareer).toBe(2);
+  });
+
+  it('a game played again to the same end is filed again; the same game seen again is not', () => {
+    // The same seed played the same way ends on the same day with the same score: only the play-through differs.
+    const first = { ...finished(3), runId: 'first' };
+    const again = { ...finished(3), runId: 'again' };
+    recordScore(first);
+    recordScore(again);
+    recordScore(first);
+    recordScore(again);
+    expect(loadScores().map((e) => e.key)).toEqual([entryKey(first), entryKey(again)]);
+    expect(entryKey(first)).not.toBe(entryKey(again));
+    expect(loadTotals().terms).toBe(2);
+    // A game from before play-throughs were told apart keeps the key it was filed under.
+    expect(entryKey(finished(3))).toBe(`3-standard-normal-${first.day}-1`);
+  });
+
+  it('a score outside the best hundred is counted once in the totals, however often it is seen', () => {
+    const s = finished(3);
+    const better = Array.from({ length: KEPT_SCORES }, (_, i) => ({ key: `better-${i}`, date: '2026-01-01', score: 101, grade: 'A', scenario: 'standard', difficulty: 'normal', outcome: 'complete' }));
+    store.set('forge-command-scores', JSON.stringify(better));
+    recordScore(s);
+    recordScore(s);
+    recordScore(s);
+    expect(loadScores()).toHaveLength(KEPT_SCORES);
+    expect(loadScores().some((e) => e.key === entryKey(s))).toBe(false);
+    expect(loadTotals().terms).toBe(1);
+    expect(loadFiled()).toEqual([entryKey(s)]);
+  });
+
+  it('remembers a bounded number of filed terms, the newest', () => {
+    store.set('forge-command-filed', JSON.stringify(Array.from({ length: FILED_MAX }, (_, i) => `old-${i}`)));
+    const s = finished(3);
+    recordScore(s);
+    const filed = loadFiled();
+    expect(filed).toHaveLength(FILED_MAX);
+    expect(filed[0]).toBe('old-1');
+    expect(filed.at(-1)).toBe(entryKey(s));
+    store.set('forge-command-filed', '{not json');
+    expect(loadFiled()).toEqual([]);
   });
 
   it('sandbox games are not scored, and bests are kept per kind and difficulty', () => {

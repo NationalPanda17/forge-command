@@ -4,6 +4,7 @@ import { reserveDays } from '../sim/commitments';
 import { DIFF } from '../sim/tick';
 import { tr } from '../sim/worldgen';
 import { SEASON_NOTE, seasonOf } from '../sim/living';
+import { readinessFloor } from '../sim/mandate';
 import { peopleFactor } from '../sim/people';
 import { RIVAL_NAME, rivalArrivals, rivalShots } from '../sim/rival';
 import { DAYS_PER_MONTH, RUN_FACTOR, crewNeed, inGrace, nationalDailyDraw, nationalStock, reserveTarget } from '../sim/selectors';
@@ -14,7 +15,6 @@ import MANDATE from '../sim/tuning/mandate.json';
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const m = (v: number) => `$${Math.round(v).toLocaleString('en-US')}M`;
 const sign = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`;
-const EXPECT = { easy: 0.62, normal: 0.7, hard: 0.72 } as const;
 
 export function readinessWhy(s: SimState): string[] {
   const lines = (FINISHED as LineId[]).filter((l) => s.lines[l].unlocked && nationalDailyDraw(s, l) > 0);
@@ -23,7 +23,7 @@ export function readinessWhy(s: SimState): string[] {
     const r = nationalStock(s, l) / Math.max(1, reserveTarget(s, l));
     out.push(`${MATERIALS[l].name}: ${pct(Math.min(1, r))}${inGrace(s, l) ? ' (new line, not counted yet)' : ''}`);
   }
-  out.push(`The Committee expects ${pct(EXPECT[s.difficulty])} on ${s.difficulty}.`);
+  out.push(`The Committee expects ${pct(readinessFloor(s))} on ${s.difficulty}.`);
   return out;
 }
 

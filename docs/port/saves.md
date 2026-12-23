@@ -8,6 +8,10 @@
   `history`. Month reports older than two years are rounded, and those older than ten lose their plant breakdown
   (`compactHistory`, `tick.ts`).
 
+- **Two fields are set by the title screen, not the simulation:** `careerId` (the game is a career) and `runId` (which
+  play-through this is, so that the record book files the same country played again as another game). Both are
+  optional and have no default: a save without `runId` is filed under its older, shorter key.
+
 ## Schema numbers (18.0)
 
 - **`version: 1`** marks a Forge Command save and has never changed.

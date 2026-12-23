@@ -1,10 +1,12 @@
 // The big moments (20.5, design pass C5): peak news and a round back at its goal are moments; routine good news is not.
 import { describe, expect, it } from 'vitest';
 import { newSim } from '../../src/sim/setup';
-import { advanceDays, openCampaign } from '../../src/sim/tick';
+import { advanceDays, feed, openCampaign } from '../../src/sim/tick';
 import { isPeak, momentsBetween } from '../../src/game/moments';
 import type { SimState } from '../../src/sim/types';
 
+/** How many reports the news keeps (tick.ts feed). */
+const FEED_KEPT = 300;
 const game = () => advanceDays(openCampaign(newSim({ seed: 4 })), 65);
 const withNews = (s: SimState, tone: 'good' | 'bad' | 'info', text: string, site?: string): SimState => {
   const n = structuredClone(s);
@@ -42,6 +44,34 @@ describe('big moments', () => {
     prev.history = prev.history.slice(0, -1);
     const found = momentsBetween(prev, next);
     expect(found.some((m) => /SM-6 is back at the Committee’s goal/.test(m.text))).toBe(true);
+  });
+
+  it('goes on finding the peaks once the news is full and its oldest reports are dropped', () => {
+    const full = structuredClone(game());
+    while (full.feed.length < FEED_KEPT) feed(full, 'info', `Routine report ${full.feed.length}.`);
+    const next = structuredClone(full);
+    next.day += 1;
+    feed(next, 'good', '12 trainees qualify at Corran Valley Works.');
+    feed(next, 'good', 'Objective complete: A second source.', 'corranWorks');
+    feed(next, 'info', 'Something small.');
+    expect(next.feed).toHaveLength(FEED_KEPT);
+    const found = momentsBetween(full, next);
+    expect(found.map((m) => [m.text, m.site])).toEqual([['Objective complete: A second source.', 'corranWorks']]);
+    // Read to the end, there is nothing new; and each moment has a key of its own.
+    expect(momentsBetween(next, next)).toEqual([]);
+    const later = structuredClone(next);
+    later.day += 1;
+    feed(later, 'good', 'Objective complete: Full racks.');
+    expect(momentsBetween(next, later).map((m) => m.key)).not.toEqual(found.map((m) => m.key));
+  });
+
+  it('reads every report as new when the last one read has been dropped, and none in a game gone back in time', () => {
+    const s = structuredClone(game());
+    const next = structuredClone(s);
+    next.day += 1;
+    next.feed = [{ day: next.day, tone: 'good', text: 'Objective complete: A second source.' }, { day: next.day, tone: 'info', text: 'Something small.' }];
+    expect(momentsBetween(s, next)).toHaveLength(1);
+    expect(momentsBetween(next, s)).toEqual([]);
   });
 
   it('finds nothing between two different games', () => {
