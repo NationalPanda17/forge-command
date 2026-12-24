@@ -1,6 +1,15 @@
 name: Deploy to GitHub Pages
 
-# Publishes the game to https://nationalpanda17.github.io/forge-command/
+# Publishes the minified game to https://nationalpanda17.github.io/forge-command/
+#
+# Two modes, picked automatically:
+#   - While this repo is NationalPanda17/forge-command (public), it deploys to GitHub Pages directly, as before.
+#   - Once this repo is renamed to forge-command-source and made private, it pushes only the built, minified
+#     files to the PUBLIC repo NationalPanda17/forge-command, which serves them with GitHub Pages.
+# Setup for the second mode, once:
+#   1. Rename this repo to forge-command-source and make it private.
+#   2. Create an empty public repo named forge-command and turn on Pages there (Deploy from a branch: main, / (root)).
+#   3. Add a fine-grained token with "Contents: Read and write" on forge-command as this repo's secret PUBLISH_TOKEN.
 
 on:
   push:
@@ -15,6 +24,9 @@ permissions:
 concurrency:
   group: pages
   cancel-in-progress: false
+
+env:
+  TARGET_REPO: NationalPanda17/forge-command
 
 jobs:
   build:
@@ -37,12 +49,36 @@ jobs:
       - name: Build for the Pages subpath
         run: npx tsc --noEmit && npx vite build --base=/forge-command/
 
-      - uses: actions/upload-pages-artifact@v3
+      - name: Make sure no source maps are published
+        run: find dist -name "*.map" -delete && touch dist/.nojekyll
+
+      - name: Upload for GitHub Pages (public repo mode)
+        if: github.repository == env.TARGET_REPO
+        uses: actions/upload-pages-artifact@v3
         with:
           path: dist
 
+      - name: Publish dist/ to the public repo (private source mode)
+        if: github.repository != env.TARGET_REPO
+        env:
+          TOKEN: ${{ secrets.PUBLISH_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::PUBLISH_TOKEN isn't set, so the game wasn't published. See the setup steps at the top of this file."
+            exit 1
+          fi
+          cd dist
+          git init -q -b main
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Publish $(date -u +%Y-%m-%d) build"
+          git push --force -q "https://x-access-token:${TOKEN}@github.com/${TARGET_REPO}.git" main
+          echo "Published to https://github.com/${TARGET_REPO}"
+
   deploy:
     needs: build
+    if: github.repository == 'NationalPanda17/forge-command'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
